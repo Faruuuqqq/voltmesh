@@ -1,0 +1,9 @@
+rpc:
+  enabled: true
+  mtls: true
+  apiSecret: voltmesh-api-rpc-tls
+  gatewaySecret: voltmesh-gateway-rpc-tls
+certificateManagement:
+  enabled: true
+  issuerName: fixture-ca
+  issuerKind: Issuer
