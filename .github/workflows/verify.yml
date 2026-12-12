@@ -114,3 +114,20 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test -race -count=1 ./internal/csms
+  mtls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      STATIONS: '20'
+      HISTORY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/generate-rpc-certs.sh
+      - run: sudo chown 10001:10001 certs/rpc/api.key certs/rpc/gateway-a.key certs/rpc/gateway-b.key && chmod 644 certs/rpc/*.crt
+      - run: docker compose -f compose.yaml -f compose.distributed.yaml -f compose.mtls.yaml up --build -d
+      - run: curl --retry 40 --retry-all-errors --retry-delay 3 --max-time 5 -fsS http://127.0.0.1:8080/healthz
+      - run: python3 tests/mtls_smoke.py
+      - if: failure()
+        run: docker compose -f compose.yaml -f compose.distributed.yaml -f compose.mtls.yaml logs --tail=100
+      - if: always()
+        run: docker compose -f compose.yaml -f compose.distributed.yaml -f compose.mtls.yaml down -v

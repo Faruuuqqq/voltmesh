@@ -378,6 +378,7 @@ export function Smart(p: UI) {
   const [cap, setCap] = useState(site?.capacity_w / 1000 || 100)
   const [strategy, setStrategy] = useState('fair')
   const [targetSession,setTargetSession]=useState('')
+  const [automatic,setAutomatic]=useState(false)
   const [targetKWh,setTargetKWh]=useState(20)
   const [targetDeadline,setTargetDeadline]=useState('')
   const targets=useData('energy-targets?site='+id,!!id && ['Admin','Operator','Manager'].includes(p.user.role))
@@ -480,11 +481,12 @@ export function Smart(p: UI) {
         </div>
       </section>
       {['Admin','Operator','Manager'].includes(p.user.role) && <section className="panel block">
-        <header><h2>Automatic charging · shadow mode</h2></header>
-        <p>Recalculates proposals for connected, active EVSEs every 10 seconds. Does not send profiles or change the configured site capacity.</p>
-        {policy.isError ? <p>Policy unavailable.</p> : <p>{policy.data?.enabled ? 'Enabled' : 'Disabled'} · Saved strategy: {policy.data?.strategy || 'fair'} · Last plan: {clock(policy.data?.plannedAt)}</p>}
+        <header><h2>Automatic charging · policy engine</h2></header>
+        <p>Recalculates proposals every 10 seconds. Shadow mode never sends profiles. Simulator-only automatic dispatch requires explicit admin opt-in.</p>
+        {policy.isError ? <p>Policy unavailable.</p> : <p>{policy.data?.enabled ? 'Enabled' : 'Disabled'} · Saved strategy: {policy.data?.strategy || 'fair'} · {policy.data?.dispatchState || 'Shadow'} · Last plan: {clock(policy.data?.plannedAt)}</p>}
         <div className="row">
-          <button disabled={!id || !valid || peakW > (site?.capacity_w || 0)} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:true,strategy,peakW,preferences});await policy.refetch()}}>Save and enable shadow policy</button>
+          {policy.data?.simulationEnabled && p.user.role==='Admin' && <label><input type="checkbox" checked={automatic} onChange={e=>setAutomatic(e.target.checked)}/> Enable simulator-only automatic dispatch</label>}
+          <button disabled={!id || !valid || peakW > (site?.capacity_w || 0)} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:true,strategy,peakW,preferences,autoDispatch:automatic && !!policy.data?.simulationEnabled});await policy.refetch()}}>Save and enable policy</button>
           <button disabled={!policy.data?.enabled} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:false,strategy:'fair',peakW:0,preferences:[]});await policy.refetch()}}>Disable</button>
         </div>
         <Table cols={['Station','EVSE','Proposed power','On track']} rows={(policy.data?.plan || []).map((v:Row)=>[v.station,v.evse,kw(v.watts),v.onTrack==null?'—':v.onTrack?'Yes':'No'])}/>

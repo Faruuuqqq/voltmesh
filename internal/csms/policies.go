@@ -38,7 +38,7 @@ func (s *Server) chargingPolicy(w http.ResponseWriter,r *http.Request,u auth.Use
  if r.Method==http.MethodGet {
   var body json.RawMessage
   err:=s.DB.QueryRow(ctx,`SELECT json_build_object('site',l.id,'enabled',coalesce(p.enabled,false),
-   'autoDispatch',coalesce(p.auto_dispatch,false),'dispatchState',coalesce(p.dispatch_state,'Shadow'),'simulationEnabled',$3,'strategy',coalesce(p.strategy,'fair'),'peakW',coalesce(p.peak_w,0),'preferences',coalesce(p.preferences,'[]'::jsonb),
+   'autoDispatch',coalesce(p.auto_dispatch,false),'dispatchState',coalesce(p.dispatch_state,'Shadow'),'simulationEnabled',$3::boolean,'strategy',coalesce(p.strategy,'fair'),'peakW',coalesce(p.peak_w,0),'preferences',coalesce(p.preferences,'[]'::jsonb),
    'plan',p.shadow_plan,'plannedAt',p.planned_at) FROM sites l LEFT JOIN charging_policies p ON p.site=l.id
    WHERE l.id=$1 AND l.org=$2`,id,u.Org,s.AutoSimulation).Scan(&body)
   if errors.Is(err,pgx.ErrNoRows) {fail(w,404,"Site not found");return}
@@ -55,7 +55,7 @@ func (s *Server) chargingPolicy(w http.ResponseWriter,r *http.Request,u auth.Use
  if errors.Is(err,pgx.ErrNoRows) {fail(w,404,"Site not found");return}
  if err!=nil {fail(w,503,"Policy unavailable");return}
  var pending bool
- if err=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM commands c JOIN stations t ON t.id=c.station WHERE t.site=$1 AND c.auto_profile AND c.status IN (\'Queued\',\'Sent\'))`,id).Scan(&pending);err!=nil{fail(w,503,"Policy unavailable");return}
+ if err=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM commands c JOIN stations t ON t.id=c.station WHERE t.site=$1 AND c.auto_profile AND c.status IN ('Queued','Sent'))`,id).Scan(&pending);err!=nil{fail(w,503,"Policy unavailable");return}
  if pending{fail(w,409,"Wait for outstanding automatic profiles to settle");return}
  if p.PeakW>capacity {fail(w,400,"Peak exceeds configured site capacity");return}
  seen:=map[string]bool{}

@@ -23,7 +23,7 @@ func TestShadowPolicyIntegration(t *testing.T) {
  org,id,station:=auth.ID(),auth.ID(),auth.ID()
  exec:=func(sql string,args ...any){t.Helper();_,e:=db.Exec(ctx,sql,args...);must(e)}
  exec("INSERT INTO organizations(id,name) VALUES($1,'Policy test')",org)
- defer func(){db.Exec(ctx,"DELETE FROM audit WHERE org=$1",org);db.Exec(ctx,"DELETE FROM sessions WHERE station=$1",station);db.Exec(ctx,"DELETE FROM evses WHERE station=$1",station);db.Exec(ctx,"DELETE FROM stations WHERE id=$1",station);db.Exec(ctx,"DELETE FROM sites WHERE id=$1",id);db.Exec(ctx,"DELETE FROM organizations WHERE id=$1",org)}()
+ defer func(){db.Exec(ctx,"DELETE FROM commands WHERE station=$1",station);db.Exec(ctx,"DELETE FROM audit WHERE org=$1",org);db.Exec(ctx,"DELETE FROM sessions WHERE station=$1",station);db.Exec(ctx,"DELETE FROM evses WHERE station=$1",station);db.Exec(ctx,"DELETE FROM stations WHERE id=$1",station);db.Exec(ctx,"DELETE FROM sites WHERE id=$1",id);db.Exec(ctx,"DELETE FROM organizations WHERE id=$1",org)}()
  exec("INSERT INTO sites(id,org,name,city,capacity_w,tariff) VALUES($1,$2,'Test','Test',10000,2500)",id,org)
  exec("INSERT INTO stations(id,site,serial,vendor,model,credential,online,lease_until) VALUES($1,$2,$1,'Test','Test',$3,true,now()+interval '90 seconds')",station,id,[]byte{1})
  exec("INSERT INTO evses(station,evse,max_w) VALUES($1,1,7000),($1,2,7000)",station)
@@ -78,4 +78,12 @@ func TestShadowPolicyIntegration(t *testing.T) {
  var disabled struct{Enabled bool; Plan []shadowAllocation}
  must(json.Unmarshal(call("GET",path,admin,nil,200),&disabled))
  if disabled.Enabled||len(disabled.Plan)!=0{t.Fatalf("disabled policy retained plan: %+v",disabled)}
+ p.Enabled=true;p.AutoDispatch=true;p.Strategy="fair"
+ call("POST",path,admin,p,403)
+ s.AutoSimulation=true
+ call("POST",path,admin,p,200);must(s.recalculatePolicy(ctx,id))
+ must(db.QueryRow(ctx,"SELECT count(*) FROM commands WHERE station=$1 AND auto_profile AND status='Queued'",station).Scan(&count));if count!=1{t.Fatalf("expected idle reduction, got %d",count)}
+ must(s.recalculatePolicy(ctx,id));must(db.QueryRow(ctx,"SELECT count(*) FROM commands WHERE station=$1 AND auto_profile",station).Scan(&count));if count!=1{t.Fatal("queued duplicate before acknowledgement")}
+ exec("UPDATE commands SET status='Timeout' WHERE station=$1 AND auto_profile",station);must(s.recalculatePolicy(ctx,id))
+ var state string;must(db.QueryRow(ctx,"SELECT dispatch_state FROM charging_policies WHERE site=$1",id).Scan(&state));if state!="BlockedByFailure"{t.Fatal(state)}
 }
