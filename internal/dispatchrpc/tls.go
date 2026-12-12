@@ -13,7 +13,13 @@ func LoadMTLS(ca,cert,key string,server bool)(credentials.TransportCredentials,e
  root,err:=os.ReadFile(ca);if err!=nil{return nil,err}
  pool:=x509.NewCertPool();if !pool.AppendCertsFromPEM(root){return nil,errors.New("invalid CA")}
  pair,err:=tls.LoadX509KeyPair(cert,key);if err!=nil{return nil,err}
- c:=&tls.Config{MinVersion:tls.VersionTLS13,Certificates:[]tls.Certificate{pair},RootCAs:pool}
+ c:=&tls.Config{MinVersion:tls.VersionTLS13,RootCAs:pool}
+ // Read projected Secret leaf files on new handshakes; invalid replacements
+ // fail closed. Existing connections retain negotiated identity until reconnect.
+ _=pair
+ load:=func()(*tls.Certificate,error){next,err:=tls.LoadX509KeyPair(cert,key);return &next,err}
+ if server{c.GetCertificate=func(*tls.ClientHelloInfo)(*tls.Certificate,error){return load()}}
+ if !server{c.GetClientCertificate=func(*tls.CertificateRequestInfo)(*tls.Certificate,error){return load()}}
  if server{c.ClientCAs=pool;c.ClientAuth=tls.RequireAndVerifyClientCert}
  return credentials.NewTLS(c),nil
 }

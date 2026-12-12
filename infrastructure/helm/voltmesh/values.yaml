@@ -56,3 +56,9 @@ kafkaSecurity:
   protocol: PLAINTEXT
   tlsSecret: ""
   saslSecret: ""
+certificateManagement:
+  enabled: false
+  issuerName: ""
+  issuerKind: Issuer
+  duration: 720h
+  renewBefore: 168h

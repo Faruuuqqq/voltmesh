@@ -1,0 +1,5 @@
+# Certificate lifecycle
+
+For clusters with cert-manager and an existing private CA Issuer or ClusterIssuer, enable certificateManagement and RPC mTLS in Helm values, set issuerName/issuerKind and distinct apiSecret/gatewaySecret names. The chart requests separate 30-day leaf certificates, renews 7 days before expiry, and rotates private keys. The issuer must populate ca.crt in the generated Secret. Public ACME issuers are unsuitable for this internal mutual TLS setup. Never commit CA keys.
+
+The process reloads leaf certificate/key files on new TLS handshakes. Existing established gRPC connections do not re-handshake automatically; use controlled rolling restarts for expiry, compromised key or identity changes. CA roots are loaded on startup; coordinate overlapping roots and roll pods for CA rotation. cert-manager CRDs, issuer, CA storage, revocation policy and monitoring are operator-managed. No actual production issuer was provisioned and renewal is not yet runtime verified.
