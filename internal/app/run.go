@@ -5,6 +5,8 @@ import (
 	"chargegrid/internal/config"
 	"chargegrid/internal/coordination"
 	"chargegrid/internal/csms"
+	"chargegrid/internal/dispatchrpc"
+	"chargegrid/internal/observability"
 	"chargegrid/internal/messaging"
 	"chargegrid/internal/storage"
 	"context"
@@ -46,6 +48,18 @@ func Run(fixedRole string) {
 		}
 	}
 	s := csms.New(db)
+ stopTracing,err:=observability.Configure(ctx,config.Env("OTEL_EXPORTER_OTLP_ENDPOINT",""),role,s.Owner)
+ if err!=nil {log.Fatal("tracing setup: ",err)}
+ defer stopTracing()
+ if addr:=config.Env("DISPATCH_RPC_LISTEN","");addr!="" && role=="gateway" {
+  if err:=dispatchrpc.Serve(ctx,addr,config.Secret("DISPATCH_RPC_SECRET"),s.WakeDispatch);err!=nil{log.Fatal(err)}
+ }
+ if targets:=config.Env("DISPATCH_RPC_TARGETS","");targets!="" && role=="api"{
+  notifier,err:=dispatchrpc.NewNotifier(ctx,targets,config.Secret("DISPATCH_RPC_SECRET"),func(){s.RPCFailures.Add(1)})
+  if err!=nil{log.Fatal(err)}
+  defer notifier.Close()
+  s.NotifyDispatch=notifier.Notify
+ }
 	if url:=config.Env("REDIS_URL",""); url!="" && (role=="api" || role=="all") {
 		limiter,err:=coordination.New(url)
 		if err!=nil {log.Fatal("invalid Redis URL")}

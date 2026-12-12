@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+ "go.opentelemetry.io/otel"
 )
 
 type chargingPreference struct {
@@ -38,7 +39,8 @@ type input struct {
 var validID = regexp.MustCompile("^[A-Z0-9-]{2,32}$")
 
 func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
-	ctx := r.Context()
+	ctx,span := otel.Tracer("voltmesh.api").Start(r.Context(),"api.write")
+ defer span.End()
 	kind := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/"), "/")[0]
 	id := chi.URLParam(r, "id")
 	var a input
@@ -444,5 +446,6 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
 		dbErr(e)
 		return
 	}
+	if s.NotifyDispatch!=nil && (kind=="stations" || kind=="sites" || kind=="reservations"){s.NotifyDispatch(ctx)}
 	send(w, status, out)
 }

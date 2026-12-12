@@ -26,6 +26,8 @@ services:
     environment:
       PROCESS_ROLE: api
       REDIS_URL: redis://redis:6379/0
+      DISPATCH_RPC_TARGETS: gateway-a:9091,gateway-b:9091
+      DISPATCH_RPC_SECRET: ${DISPATCH_RPC_SECRET:-voltmesh-local-rpc-demo-only}
     healthcheck:
       test: ['CMD','bash','-ec','exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /healthz HTTP/1.0\r\n\r\n" >&3; read -r line <&3; [[ "$$line" == *" 200 "* ]]']
       interval: 5s
@@ -34,9 +36,17 @@ services:
   gateway-a:
     <<: *process
     command: ["/app/gateway"]
+    environment:
+      <<: *process-env
+      DISPATCH_RPC_LISTEN: ":9091"
+      DISPATCH_RPC_SECRET: ${DISPATCH_RPC_SECRET:-voltmesh-local-rpc-demo-only}
   gateway-b:
     <<: *process
     command: ["/app/gateway"]
+    environment:
+      <<: *process-env
+      DISPATCH_RPC_LISTEN: ":9091"
+      DISPATCH_RPC_SECRET: ${DISPATCH_RPC_SECRET:-voltmesh-local-rpc-demo-only}
   worker:
     <<: *process
     command: ["/app/worker"]

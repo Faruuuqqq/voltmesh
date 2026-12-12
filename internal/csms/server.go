@@ -27,6 +27,10 @@ type Server struct {
 	DB                     *pgxpool.Pool
 	Limiter *coordination.Limiter
 	RedisFallback atomic.Int64
+ RPCFailures atomic.Int64
+ RPCWakes atomic.Int64
+ NotifyDispatch func(context.Context)
+ dispatchWake chan context.Context
 	Key                    []byte
 	SimURL, SimKey, WebDir string
 	Demo                   bool
@@ -42,7 +46,12 @@ type counter struct {
 }
 
 func New(db *pgxpool.Pool) *Server {
-	return &Server{DB: db, Role: "all", Owner: auth.ID(), peers: map[string]*peer{}, rates: map[string]*counter{}}
+	return &Server{DB: db, Role: "all", Owner: auth.ID(), dispatchWake: make(chan context.Context,1), peers: map[string]*peer{}, rates: map[string]*counter{}}
+}
+// WakeDispatch coalesces wakeups and never bypasses database fencing.
+func (s *Server) WakeDispatch(ctx context.Context){
+ s.RPCWakes.Add(1)
+ select{case s.dispatchWake<-context.WithoutCancel(ctx):default:}
 }
 func (s *Server) allow(key string, max int) bool {
 	s.mu.Lock()
@@ -108,6 +117,7 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	s.DB.QueryRow(ctx, "SELECT coalesce(sum(total),0)::bigint FROM topic_counts").Scan(&projected)
 	fmt.Fprintf(w, "chargegrid_projected_events_total %d\n", projected)
 	fmt.Fprintf(w, "voltmesh_redis_rate_limit_fallback_total %d\n", s.RedisFallback.Load())
+ fmt.Fprintf(w,"voltmesh_dispatch_rpc_failures_total %d\nvoltmesh_dispatch_rpc_wakes_total %d\n",s.RPCFailures.Load(),s.RPCWakes.Load())
 	s.mu.RLock()
 	local := len(s.peers)
 	s.mu.RUnlock()
