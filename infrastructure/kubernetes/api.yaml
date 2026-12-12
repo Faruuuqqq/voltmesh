@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cg-api
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: cg-api}}
+  template:
+    metadata: {labels: {app: cg-api}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: chargegrid:local
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          ports: [{containerPort: 8080}]
+          envFrom:
+            - secretRef: {name: cg-api-secrets}
+            - secretRef: {name: cg-fleet-secrets}
+          env:
+            - {name: ADDRESS, value: ":8080"}
+            - {name: SIM_URL, value: "http://cg-simulator:8091"}
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 5

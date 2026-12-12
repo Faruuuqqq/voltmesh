@@ -1,0 +1,233 @@
+{
+  "uid": "cg-network",
+  "title": "VoltMesh Operations",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Connected stations",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "h": 7,
+        "w": 12
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cg-prom"
+      },
+      "targets": [
+        {
+          "expr": "chargegrid_connected_stations",
+          "refId": "A",
+          "legendFormat": "Connected stations"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Events / second",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "h": 7,
+        "w": 12
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cg-prom"
+      },
+      "targets": [
+        {
+          "expr": "rate(chargegrid_events_received_total[1m])",
+          "refId": "A",
+          "legendFormat": "Events / second"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Pending Kafka outbox",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "h": 7,
+        "w": 12
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cg-prom"
+      },
+      "targets": [
+        {
+          "expr": "chargegrid_outbox_pending",
+          "refId": "A",
+          "legendFormat": "Pending Kafka outbox"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Projected events",
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "h": 7,
+        "w": 12
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cg-prom"
+      },
+      "targets": [
+        {
+          "expr": "chargegrid_projected_events_total",
+          "refId": "A",
+          "legendFormat": "Projected events"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Command timeouts",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "h": 7,
+        "w": 12
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cg-prom"
+      },
+      "targets": [
+        {
+          "expr": "chargegrid_command_timeouts_total",
+          "refId": "A",
+          "legendFormat": "Command timeouts"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Duplicate deliveries",
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "h": 7,
+        "w": 12
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cg-prom"
+      },
+      "targets": [
+        {
+          "expr": "chargegrid_duplicate_events_total",
+          "refId": "A",
+          "legendFormat": "Duplicate deliveries"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Reconnections",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "h": 7,
+        "w": 12
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cg-prom"
+      },
+      "targets": [
+        {
+          "expr": "chargegrid_reconnects_total",
+          "refId": "A",
+          "legendFormat": "Reconnections"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Reservation conflicts",
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "h": 7,
+        "w": 12
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cg-prom"
+      },
+      "targets": [
+        {
+          "expr": "chargegrid_reservation_conflicts_total",
+          "refId": "A",
+          "legendFormat": "Reservation conflicts"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Power limit violations",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "h": 7,
+        "w": 12
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cg-prom"
+      },
+      "targets": [
+        {
+          "expr": "chargegrid_power_limit_violations_total",
+          "refId": "A",
+          "legendFormat": "Power limit violations"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Mean processing time (ms)",
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "h": 7,
+        "w": 12
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cg-prom"
+      },
+      "targets": [
+        {
+          "expr": "1000*rate(chargegrid_event_processing_duration_seconds_sum[1m])/clamp_min(rate(chargegrid_event_processing_duration_seconds_count[1m]),0.001)",
+          "refId": "A",
+          "legendFormat": "Mean processing time (ms)"
+        }
+      ]
+    }
+  ],
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  }
+}

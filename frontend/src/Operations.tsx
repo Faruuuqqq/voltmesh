@@ -1,0 +1,516 @@
+import { useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  ChevronRight,
+  MapPin,
+  Power,
+  RadioTower,
+  RotateCcw,
+  Send,
+} from 'lucide-react'
+import {
+  UI,
+  Row,
+  Export,
+  Select,
+  Filter,
+  Table,
+  Badge,
+  kw,
+  num,
+  elapsed,
+  clock,
+  status,
+  useData,
+  money,
+} from './shared'
+import { Energy, KPIs } from './Overview'
+export function Sites(p: UI) {
+  const { sites, go, site } = p
+  return (
+    <div className="sitegrid">
+      {sites
+        .filter((s) => !site || s.id === site)
+        .map((s) => (
+          <section className="panel site" key={s.id}>
+            <MapPin />
+            <h2>{s.name}</h2>
+            <p>
+              {s.city} · {s.id}
+            </p>
+            <div className="pair">
+              <b>
+                {s.connected}/{s.stations} online
+              </b>
+              <span>{money(s.tariff)}/kWh</span>
+            </div>
+            <progress value={s.watts} max={s.capacity_w} />
+            <div className="pair">
+              <span>{kw(s.watts)}</span>
+              <b>{kw(s.capacity_w)} limit</b>
+            </div>
+            <button onClick={() => go('stations/' + s.id)}>
+              Explore stations <ArrowUpRight />
+            </button>
+          </section>
+        ))}
+    </div>
+  )
+}
+export function Stations(p: UI) {
+  const [q, search] = useState(''),
+    [state, filter] = useState('All statuses'),
+    [vendor, setVendor] = useState('All vendors')
+  const ds = p.devices.filter(
+    (d) =>
+      (state === 'All statuses' || state === status(d)) &&
+      (vendor === 'All vendors' || vendor === d.vendor) &&
+      [d.id, d.site_name, d.city, d.model, d.serial].join(' ').toLowerCase().includes(q.toLowerCase()),
+  )
+  return (
+    <section className="panel">
+      <header className="toolbar">
+        <Filter q={q} set={search} placeholder="Search stations or sites" />
+        <Select
+          value={state}
+          set={filter}
+          items={[
+            'All statuses',
+            'Charging',
+            'Available',
+            'Offline',
+            'Reserved',
+            'Faulted',
+            'Unavailable',
+          ]}
+        />
+        <Select
+          value={vendor}
+          set={setVendor}
+          items={['All vendors', ...new Set(p.devices.map((d) => d.vendor))]}
+        />
+        <Export name="stations" rows={ds} />
+      </header>
+      <Table
+        cols={['Station', 'Location', 'Vendor', 'Connection', 'Status', 'Live power', 'Last seen', '']}
+        rows={ds.map((d) => [
+          <b>{d.id}</b>,
+          d.site_name,
+          d.vendor,
+          <Badge v={d.online ? 'Online' : 'Offline'} />,
+          <Badge v={status(d)} />,
+          d.online ? kw(d.units.reduce((a, u) => a + u.power_w, 0)) : '—',
+          clock(d.last_seen, false),
+          <ChevronRight />,
+        ])}
+        onRow={(i) => p.go('station/' + ds[i].id)}
+      />
+    </section>
+  )
+}
+export function Station(p: UI & { id: string }) {
+  const d = p.devices.find((s) => s.id === p.id)
+  const allow = ['Admin', 'Manager', 'Operator'].includes(p.user.role)
+  const { data: log = [] } = useData('commands?station=' + p.id, allow)
+  const { data: hist = [] } = useData('stations/' + p.id + '/telemetry', p.user.role !== 'Driver')
+  if (!d)
+    return (
+      <button onClick={() => p.go('stations')}>
+        <ArrowLeft /> Station explorer
+      </button>
+    )
+  const command = (evse: number, action: string) =>
+    p.act('stations/' + d.id + '/commands', { evse, action })
+  return (
+    <>
+      <section className="panel detail">
+        <div>
+          <div className="row">
+            <RadioTower />
+            <h2>{d.site_name}</h2>
+            <Badge v={d.online ? 'Online' : 'Offline'} />
+          </div>
+          <p>
+            {d.vendor} {d.model} · S/N {d.serial} · Firmware {d.firmware} · Last seen{' '}
+            {clock(d.last_seen)}
+          </p>
+        </div>
+        {allow && (
+          <button disabled={!d.online} onClick={() => command(1, 'Reset')}>
+            <RotateCcw />
+            Reset station
+          </button>
+        )}
+      </section>
+      {!d.online && (
+        <div className="warn">
+          Offline · Samples are stale. Active transactions remain open until the station reconnects.
+        </div>
+      )}
+      <div className="units">
+        {d.units.map((u) => (
+          <section className="panel unit" key={u.evse}>
+            <header>
+              <h2>
+                EVSE {u.evse} · {u.kind}
+              </h2>
+              <Badge v={u.status} />
+            </header>
+            <div className="numbers">
+              <div>
+                <small>Live power</small>
+                <b>{kw(u.power_w)}</b>
+              </div>
+              <div>
+                <small>Meter</small>
+                <b>{num(u.meter_wh / 1000, 3)} kWh</b>
+              </div>
+              <div>
+                <small>Power limit</small>
+                <b>{kw(u.applied_w ?? u.max_w)}</b>
+              </div>
+            </div>
+            <div className="row actions">
+              {allow && (
+                <>
+                  <button
+                    disabled={!d.online || (!u.session && u.status !== 'Available')}
+                    className={u.session ? 'danger' : 'primary'}
+                    onClick={() =>
+                      command(u.evse, u.session ? 'RequestStopTransaction' : 'RequestStartTransaction')
+                    }
+                  >
+                    <Power />
+                    {u.session ? 'Stop session' : 'Start session'}
+                  </button>
+                  <button disabled={!d.online} onClick={() => command(u.evse, 'GetCompositeSchedule')}>
+                    Schedule
+                  </button>
+                  {u.applied_w !== null && (
+                    <button disabled={!d.online} onClick={() => command(u.evse, 'ClearChargingProfile')}>
+                      Clear limit
+                    </button>
+                  )}
+                </>
+              )}
+              {(allow || p.user.role === 'Driver') && u.status === 'Available' && (
+                <button onClick={() => p.book(d.id, u.evse)}>Reserve</button>
+              )}
+            </div>
+          </section>
+        ))}
+      </div>
+      {allow && (
+        <section className="panel">
+          <header>
+            <h2>Remote commands</h2>
+          </header>
+          <Table
+            size={5}
+            cols={['Created', 'Command', 'EVSE', 'Status', '']}
+            rows={log.map((v) => [
+              clock(v.created),
+              v.action,
+              v.evse,
+              <Badge v={v.status} />,
+              'Details →',
+            ])}
+            onRow={(i) => p.open('json', log[i])}
+            empty="No commands for this station"
+          />
+        </section>
+      )}
+      {p.user.role !== 'Driver' && (
+        <section className="panel">
+          <header>
+            <h2>Telemetry</h2>
+          </header>
+          <Table
+            size={6}
+            cols={['Received', 'Transaction', 'Sequence', 'Source', 'Reading']}
+            rows={hist.map((v) => [
+              clock(v.at, false),
+              v.payload.transactionInfo?.transactionId || v.action,
+              v.payload.seqNo ?? '—',
+              v.payload.offline ? 'Offline replay' : 'Live',
+              num(v.payload.meterValue?.[0]?.sampledValue?.[0]?.value) + ' Wh',
+            ])}
+            onRow={(i) => p.open('json', hist[i])}
+          />
+        </section>
+      )}
+    </>
+  )
+}
+export function Sessions(p: UI & { billing?: boolean }) {
+  const [q, set] = useState('')
+  const bill = p.billing
+  const { data = [] } = useData('billing?site=' + p.site, !!bill)
+  const rows = (bill ? data : p.live).filter((v) =>
+    (v.station + ' ' + v.id + ' ' + v.site_name).toLowerCase().includes(q.toLowerCase()),
+  )
+  return (
+    <section className="panel">
+      <header>
+        <Filter q={q} set={set} placeholder="Station, site or transaction" />
+        <Export name={bill ? 'bills' : 'sessions'} rows={rows} />
+      </header>
+      {bill && (
+        <div className="hint">
+          Simulated IDR · Last {data.length} sessions ·{' '}
+          {money(data.reduce((a, v) => a + (v.cost ?? 0), 0))} billed. Incomplete readings are held for
+          review.
+        </div>
+      )}
+      <Table
+        cols={[
+          'Station',
+          'EVSE',
+          'Site',
+          bill ? 'Ended' : 'Duration',
+          'Energy',
+          bill ? 'Cost' : 'Power',
+          'Status',
+          '',
+        ]}
+        rows={rows.map((v) => [
+          <b>{v.station}</b>,
+          v.evse,
+          v.site_name,
+          bill ? clock(v.ended) : elapsed(v.started),
+          num(v.energy_wh / 1000, 3) + ' kWh',
+          bill ? (v.cost == null ? 'Review' : money(v.cost)) : v.online ? kw(v.power_w) : 'Stale',
+          <Badge v={v.status} />,
+          p.user.role === 'Driver' ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                p.act('stations/' + v.station + '/commands', {
+                  evse: v.evse,
+                  action: 'RequestStopTransaction',
+                })
+              }}
+            >
+              Stop
+            </button>
+          ) : (
+            <ChevronRight />
+          ),
+        ])}
+        onRow={(i) => (bill ? p.open('json', rows[i]) : p.go('station/' + rows[i].station))}
+      />
+    </section>
+  )
+}
+export function Reservations(p: UI) {
+  const { data = [] } = useData('reservations?site=' + p.site)
+  const [day, set] = useState('')
+  const rows = data.filter(
+    (v) => !day || new Date(Date.parse(v.starts) + 7 * 3600000).toISOString().startsWith(day),
+  )
+  return (
+    <section className="panel">
+      <header className="toolbar">
+        <h2>Booking calendar</h2>
+        <div className="row">
+          <input type="date" value={day} onChange={(e) => set(e.target.value)} />
+          <button onClick={() => set('')}>All dates</button>
+        </div>
+      </header>
+      <Table
+        cols={['Booking', 'Station', 'EVSE', 'Start · WIB', 'End · WIB', 'Status', '']}
+        rows={rows.map((v) => [
+          '#' + v.id,
+          <b>{v.station}</b>,
+          v.evse,
+          clock(v.starts),
+          clock(v.ends),
+          <Badge v={v.status} />,
+          <div className="row">
+            {v.status === 'Confirmed' && v.owner_email === p.user.email && (
+              <button
+                className="primary"
+                onClick={() =>
+                  p.act('stations/' + v.station + '/commands', {
+                    evse: v.evse,
+                    action: 'RequestStartTransaction',
+                    reservation: v.id,
+                  })
+                }
+              >
+                Start session
+              </button>
+            )}
+            {['Scheduled', 'Confirmed'].includes(v.status) && (
+              <button onClick={() => p.act('reservations/' + v.id, {}, 'DELETE')}>Cancel</button>
+            )}
+          </div>,
+        ])}
+        empty="No reservations for this period"
+      />
+    </section>
+  )
+}
+function allocate(requests: number[], available: number) {
+  const plan: number[] = []
+  const order = requests.map((v, i) => i).sort((i, j) => requests[i] - requests[j])
+  order.forEach((i, n) => {
+    plan[i] = Math.min(requests[i], Math.floor(available / (order.length - n)))
+    available -= plan[i]
+  })
+  return plan
+}
+export function Smart(p: UI) {
+  const [id, choose] = useState(p.site || p.sites[0]?.id || '')
+  const site = p.sites.find((v) => v.id === id)
+  const [cap, setCap] = useState(site?.capacity_w / 1000 || 100)
+  const [strategy, setStrategy] = useState('fair')
+  const [peak, setPeak] = useState(0)
+  const [hints, setHints] = useState<Record<string, { priority?: number; deadline?: string }>>({})
+  const { data: cmd = [] } = useData('commands?action=SetChargingProfile&site=' + id)
+  const units = p.devices
+    .filter((d) => d.site === id)
+    .flatMap((d) => d.units.map((v) => ({ ...v, station: d.id, online: d.online }) as Row))
+    .sort((a, b) => (a.station < b.station ? -1 : a.station > b.station ? 1 : a.evse - b.evse))
+  const hintKey = (v: Row) => `${v.station}/${v.evse}`
+  const preference = (v: Row): { priority?: number; deadline?: string } => hints[hintKey(v)] || {}
+  const rank = (v: Row) => strategy === 'priority' ? -(preference(v).priority || 0)
+    : strategy === 'deadline' ? (preference(v).deadline ? new Date(preference(v).deadline!).getTime() : Infinity) : 0
+  const order = units.map((_, i) => i).sort((a, b) => rank(units[a]) - rank(units[b]))
+  const plan = units.map(() => 0)
+  const capW = Math.round(cap * 1000), peakW = Math.round(peak * 1000)
+  const valid = Number.isFinite(capW) && capW >= 1000 && capW <= 100000000 && peakW >= 0 && peakW <= capW
+  let remaining = valid ? Math.min(capW, peakW || capW) : 0
+  for (let start = 0; start < order.length;) {
+    let end = start + 1
+    while (end < order.length && rank(units[order[start]]) === rank(units[order[end]])) end++
+    const group = order.slice(start, end)
+    const watts = allocate(group.map((i) => units[i].max_w), remaining)
+    group.forEach((i, n) => { plan[i] = watts[n]; remaining -= watts[n] })
+    start = end
+  }
+  const preferences = units.filter((v) => hints[hintKey(v)]).map((v) => ({
+    station: v.station, evse: v.evse, priority: preference(v).priority || 0,
+    ...(preference(v).deadline ? { deadline: new Date(preference(v).deadline!).toISOString() } : {}),
+  }))
+  const total = plan.reduce((a, b) => a + b, 0)
+  return (
+    <>
+      <section className="panel block">
+        <div className="row spread">
+          <Select
+            value={id}
+            set={(v) => {
+              choose(v)
+              setCap(p.sites.find((s) => s.id === v)!.capacity_w / 1000)
+              setPeak(0)
+            }}
+            items={p.sites.filter((v) => !p.site || v.id === p.site).map((v) => [v.id, v.name])}
+          />
+          <button
+            className="primary"
+            disabled={!units.length || !valid}
+            onClick={() => p.act('sites/' + id + '/charging-plan', { capacityW: capW, peakW, strategy, preferences })}
+          >
+            <Send /> Send profiles
+          </button>
+        </div>
+        <p>
+          Choose an allocation policy. All configured EVSEs, including idle ports, are included.
+          Higher priority or earlier deadlines receive capacity first. Only accepted profiles change applied limits.
+        </p>
+        <div className="row">
+          <input
+            type="range"
+            min={1}
+            max={Math.max(
+              300,
+              Math.ceil(units.reduce((a, v) => a + v.max_w, 0) / 1000),
+              site?.capacity_w / 1000 || 0,
+            )}
+            value={cap}
+            onChange={(e) => setCap(+e.target.value)}
+          />
+          <input
+            type="number"
+            className="narrow"
+            value={cap}
+            min={1}
+            max={100000}
+            onChange={(e) => setCap(+e.target.value)}
+          />
+          kW
+        </div>
+        <div className="row" style={{ flexWrap: 'wrap', marginTop: 12 }}>
+          <Select value={strategy} set={setStrategy} items={[["fair", "Max-min fairness"], ["priority", "Priority first"], ["deadline", "Earliest deadline first"]]} />
+          <label>Peak cap (kW, 0 = off) <input type="number" className="narrow" min={0} max={cap} value={peak} onChange={(e) => setPeak(+e.target.value)} /></label>
+        </div>
+        {strategy !== 'fair' && <p>Set hints in the table. Equal ranks share capacity fairly. Lower ranks can receive zero; deadlines are scheduling hints, not energy guarantees.</p>}
+        {!valid && <p>Enter a valid site limit and a peak cap no greater than the site limit.</p>}
+        <div className="numbers">
+          <div>
+            <small>Configured limit</small>
+            <b>{kw(site?.capacity_w)}</b>
+          </div>
+          <div>
+            <small>Proposed allocation</small>
+            <b>{kw(total)}</b>
+          </div>
+          <div>
+            <small>Remaining</small>
+            <b>{kw((valid ? Math.min(capW, peakW || capW) : 0) - total)}</b>
+          </div>
+        </div>
+      </section>
+      <section className="panel">
+        <header>
+          <h2>Power allocation</h2>
+          <span>{units.length} EVSEs</span>
+        </header>
+        <Table
+          cols={['Station', 'EVSE', 'Rated', ...(strategy === 'fair' ? [] : [strategy === 'priority' ? 'Priority (0–100)' : 'Deadline (local time)']), 'Proposed', 'Applied', 'Command', 'Live']}
+          rows={units.map((v, i) => [
+            <b>{v.station}</b>,
+            v.evse,
+            kw(v.max_w),
+            ...(strategy === 'priority' ? [<input aria-label={`Priority ${hintKey(v)}`} type="number" className="narrow" min={0} max={100} value={preference(v).priority || 0} onChange={(e) => setHints((old) => ({ ...old, [hintKey(v)]: { ...old[hintKey(v)], priority: Math.max(0, Math.min(100, Math.round(+e.target.value))) } }))} />]
+              : strategy === 'deadline' ? [<input aria-label={`Deadline ${hintKey(v)}`} type="datetime-local" value={preference(v).deadline || ''} onChange={(e) => setHints((old) => ({ ...old, [hintKey(v)]: { ...old[hintKey(v)], deadline: e.target.value } }))} />] : []),
+            <b>{kw(plan[i])}</b>,
+            v.applied_w == null ? 'Default' : kw(v.applied_w),
+            <Badge
+              v={cmd.find((c) => c.station === v.station && v.evse === c.evse)?.status || 'Default'}
+            />,
+            v.online ? kw(v.power_w) : 'Stale',
+          ])}
+        />
+      </section>
+    </>
+  )
+}
+export function Analytics(p: UI) {
+  return (
+    <>
+      <KPIs {...p} />
+      <Energy analytics site={p.site} />
+      <section className="panel">
+        <header>
+          <h2>Site utilization</h2>
+        </header>
+        <Table
+          cols={['Site', 'Stations', 'Online', 'Power demand', 'Capacity', 'Utilization']}
+          rows={p.sites
+            .filter((s) => !p.site || s.id === p.site)
+            .map((s) => [
+              s.name,
+              s.stations,
+              s.connected,
+              kw(s.watts),
+              kw(s.capacity_w),
+              num((100 * s.watts) / s.capacity_w, 1) + '%',
+            ])}
+        />
+      </section>
+    </>
+  )
+}

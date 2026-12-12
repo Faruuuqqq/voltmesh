@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: VoltMesh
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

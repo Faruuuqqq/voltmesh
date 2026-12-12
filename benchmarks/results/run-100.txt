@@ -1,0 +1,8 @@
+WS online 100
+Role, site and authentication checks passed
+Reservation attempts 1000 accepted 1 conflicts 999 duration 1.88 s, p95 112.6 ms
+Started TX-8623869057ad28 on CS-BDG-017 1
+Disconnected and reconnected 30 stations, offline telemetry replayed
+Final bills for test transaction: 1, cost: 15 IDR
+Profile cap and device rejection verified
+PASS

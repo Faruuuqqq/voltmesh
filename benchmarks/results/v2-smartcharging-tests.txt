@@ -1,0 +1,10 @@
+=== RUN   TestFair
+--- PASS: TestFair (0.00s)
+=== RUN   TestConservation
+--- PASS: TestConservation (0.25s)
+=== RUN   TestPolicies
+--- PASS: TestPolicies (0.00s)
+=== RUN   TestPolicyConservation
+--- PASS: TestPolicyConservation (0.11s)
+PASS
+ok  	_/mnt/data/chargegrid-work/ChargeGrid/internal/smartcharging	1.372s

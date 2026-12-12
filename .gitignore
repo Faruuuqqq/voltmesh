@@ -1,6 +1,4 @@
 .env
-.env.*
-!.env.example
 data/
 bin/
 node_modules/
@@ -12,7 +10,3 @@ coverage.out
 .terraform/
 *.tfstate*
 *.tfplan
-*.pem
-*.key
-*.p12
-*.pfx

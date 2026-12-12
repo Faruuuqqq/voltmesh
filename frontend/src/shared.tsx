@@ -1,0 +1,243 @@
+import React, { useEffect, useState } from 'react'
+import { useQuery, QueryClient } from '@tanstack/react-query'
+import { X, ChevronRight, ChevronLeft, CloudOff, Download, Search, ChevronDown } from 'lucide-react'
+export type Row = Record<string, any>
+export type Device = Row & { id: string; units: Row[] }
+export const client = new QueryClient({
+  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+})
+export async function api(path: string, body?: Row, method = body ? 'POST' : 'GET') {
+  const res = await fetch('/api/v1/' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (res.status === 401 && !path.startsWith('auth/') && path !== 'me')
+    window.dispatchEvent(new Event('expired'))
+  const data = await res.json()
+  if (!res.ok) throw Error(data.error || 'Request failed')
+  return data
+}
+export function useData<T = Row[]>(url: string, enabled = true) {
+  return useQuery<T>({ queryKey: ['live', url], queryFn: () => api(url), enabled })
+}
+export const num = (n: number, d = 0) =>
+  Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d })
+export const money = (n: number) => 'Rp ' + num(n)
+export const kw = (n: number) => num(n / 1000, n % 1000 ? 2 : 0) + ' kW'
+export function clock(s: string, day = true) {
+  return s
+    ? new Date(s).toLocaleString('en-GB', {
+        day: day ? '2-digit' : undefined,
+        month: day ? 'short' : undefined,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: day ? undefined : '2-digit',
+        timeZone: 'Asia/Jakarta',
+      })
+    : '—'
+}
+export function elapsed(t: string) {
+  if (!t) return '—'
+  const s = Math.max(0, Math.floor((Date.now() - Date.parse(t)) / 1000))
+  return s >= 3600
+    ? Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm'
+    : Math.floor(s / 60) + 'm ' + (s % 60) + 's'
+}
+export function label(s: string) {
+  return s
+    ?.toLowerCase()
+    .replaceAll('_', ' ')
+    .replace(/^./, (a) => a.toUpperCase())
+}
+export function status(d: Device) {
+  if (!d.online) return 'Offline'
+  for (const st of ['Faulted', 'Occupied', 'Reserved', 'Available'])
+    if (d.units.some((v) => v.status === st)) return st === 'Occupied' ? 'Charging' : st
+  return 'Unavailable'
+}
+export function Brand() {
+  return (
+    <div className="brand">
+      <img src="/symbol.svg" />
+      VoltMesh
+    </div>
+  )
+}
+export function Badge({ v }: { v: string }) {
+  return (
+    <span className={'badge ' + v}>
+      <i />
+      {v}
+    </span>
+  )
+}
+export function Modal({
+  title,
+  children,
+  close,
+}: {
+  title: string
+  children: React.ReactNode
+  close: () => void
+}) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [close])
+  return (
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <section role="dialog" aria-modal="true" aria-label={title} className="modal">
+        <header>
+          <h2>{title}</h2>
+          <button className="icon" onClick={close} aria-label="Close">
+            <X />
+          </button>
+        </header>
+        {children}
+      </section>
+    </div>
+  )
+}
+export function Select({
+  value,
+  set,
+  items,
+  icon,
+}: {
+  value: string
+  set: (s: string) => void
+  items: (string | string[])[]
+  icon?: React.ReactNode
+}) {
+  return (
+    <div className="select">
+      {icon}
+      <select value={value} onChange={(e) => set(e.target.value)}>
+        {items.map((it) =>
+          Array.isArray(it) ? (
+            <option key={it[0]} value={it[0]}>
+              {it[1]}
+            </option>
+          ) : (
+            <option key={it}>{it}</option>
+          ),
+        )}
+      </select>
+      <ChevronDown size={14} />
+    </div>
+  )
+}
+export function Filter({
+  q,
+  set,
+  placeholder = 'Search records',
+}: {
+  q: string
+  set: (s: string) => void
+  placeholder?: string
+}) {
+  return (
+    <label className="filter">
+      <Search size={17} />
+      <input value={q} placeholder={placeholder} onChange={(e) => set(e.target.value)} />
+    </label>
+  )
+}
+export function Table({
+  cols,
+  rows,
+  size = 12,
+  empty = 'No records to show',
+  onRow,
+}: {
+  cols: string[]
+  rows: React.ReactNode[][]
+  size?: number
+  empty?: string
+  onRow?: (i: number) => void
+}) {
+  const [p, set] = useState(0)
+  const start = Math.min(p * size, Math.max(0, Math.floor((rows.length - 1) / size) * size))
+  return (
+    <>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              {cols.map((c) => (
+                <th key={c}>{c}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(start, start + size).map((r, i) => (
+              <tr key={i} className={onRow ? 'click' : ''} onClick={() => onRow?.(start + i)}>
+                {r.map((v, j) => (
+                  <td key={j}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!rows.length && (
+          <div className="empty">
+            <CloudOff />
+            {empty}
+          </div>
+        )}
+      </div>
+      {rows.length > size && (
+        <div className="pager">
+          <span>
+            {start + 1}–{Math.min(start + size, rows.length)} of {rows.length}
+          </span>
+          <button disabled={!start} onClick={() => set(start / size - 1)}>
+            <ChevronLeft />
+          </button>
+          <button disabled={start + size >= rows.length} onClick={() => set(start / size + 1)}>
+            <ChevronRight />
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
+export function Export({ name, rows }: { name: string; rows: Row[] }) {
+  function download() {
+    if (!rows.length) return
+    const fields = Object.keys(rows[0])
+    const value = (v: any) => {
+      const s = typeof v === 'object' ? JSON.stringify(v) : String(v)
+      return '"' + (/^[=+@-]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"'
+    }
+    const csv = [fields.join(','), ...rows.map((r) => fields.map((k) => value(r[k])).join(','))].join(
+      '\r\n',
+    )
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    a.download = 'VoltMesh-' + name + '.csv'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  }
+  return (
+    <button disabled={!rows.length} onClick={download}>
+      <Download /> Export
+    </button>
+  )
+}
+export type UI = {
+  user: Row
+  devices: Device[]
+  sites: Row[]
+  site: string
+  go: (p: string) => void
+  live: Row[]
+  inc: Row[]
+  book: (dev?: string, ev?: number) => void
+  act: (path: string, body: Row, method?: string) => Promise<any>
+  open: (kind: string, data?: Row) => void
+}

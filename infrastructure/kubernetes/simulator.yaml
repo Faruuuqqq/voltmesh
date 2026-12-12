@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cg-simulator
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: cg-simulator}}
+  template:
+    metadata: {labels: {app: cg-simulator}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: simulator
+          image: chargegrid:local
+          imagePullPolicy: IfNotPresent
+          command: ["/app/simulator"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          envFrom:
+            - secretRef: {name: cg-fleet-secrets}
+          env:
+            - {name: SIM_ADDRESS, value: ":8091"}
+            - {name: GATEWAY, value: "ws://cg-api:8080/ocpp"}
+            - {name: SIM_DB, value: "/data/fleet.db"}
+          ports: [{containerPort: 8091}]
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: cg-fleet}
