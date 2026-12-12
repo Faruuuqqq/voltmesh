@@ -422,6 +422,8 @@ export function Smart(p: UI) {
             value={id}
             set={(v) => {
               choose(v)
+              setAutomatic(false)
+              setTargetSession('')
               setCap(p.sites.find((s) => s.id === v)!.capacity_w / 1000)
               setPeak(0)
             }}

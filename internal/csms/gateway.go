@@ -39,7 +39,7 @@ func (s *Server) gateway(w http.ResponseWriter, r *http.Request) {
 	defer c.CloseNow()
 	c.SetReadLimit(65536)
 	a := &peer{conn: c}
-	e = s.DB.QueryRow(ctx, "UPDATE stations SET generation=generation+1,online=false,gateway_owner=$2,lease_until=now()+interval '90 seconds' WHERE id=$1 RETURNING generation", id, s.Owner).Scan(&a.gen)
+	e = s.DB.QueryRow(ctx, "UPDATE stations SET generation=generation+1,online=false,gateway_owner=$2,lease_until=now()+interval '90 seconds' WHERE id=$1 AND credential=$3 RETURNING generation", id, s.Owner,auth.Digest(pw)).Scan(&a.gen)
 	if e != nil {
 		return
 	}

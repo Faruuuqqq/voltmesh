@@ -74,14 +74,13 @@ func (s *Server) chargingPolicy(w http.ResponseWriter,r *http.Request,u auth.Use
    VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(site) DO UPDATE SET enabled=excluded.enabled,strategy=excluded.strategy,
    peak_w=excluded.peak_w,preferences=excluded.preferences,updated=now(),shadow_plan=NULL,planned_at=NULL,auto_dispatch=excluded.auto_dispatch,dispatch_state='Shadow'`,id,p.Enabled,p.Strategy,p.PeakW,raw,p.AutoDispatch)
  }
- if err==nil {err=audit(ctx,tx,u,id,"Charging policy (shadow)",id)}
+ if err==nil {err=audit(ctx,tx,u,id,"Charging policy",id)}
  if err==nil {err=tx.Commit(ctx)}
  if err!=nil {log.Println("save policy",err);fail(w,503,"Could not save policy");return}
  send(w,200,M{"status":"Saved","mode":map[bool]string{true:"simulation",false:"shadow"}[p.AutoDispatch],"enabled":p.Enabled})
 }
 
-// Recalculate only proposed limits. Neither this worker nor the policy API queues
-// a physical OCPP command. Offline, idle and incomplete EVSEs receive no allocation.
+// Recalculate proposed limits; only an explicitly enabled simulator policy can queue profiles.
 func (s *Server) runPolicies(ctx context.Context) {
  ticker:=time.NewTicker(10*time.Second)
  defer ticker.Stop()
