@@ -2,20 +2,50 @@
 
 **Distributed EV Charging Platform — Connect. Charge. Scale.**
 
-VoltMesh is a virtual Charging Station Management System (CSMS) built with Go, React, PostgreSQL and Kafka. It demonstrates event-driven charger communication, concurrent reservations, offline recovery, idempotent simulated billing and smart power allocation using a subset of OCPP 2.0.1.
-
-> Development status: V2 checkpoint. The multi-gateway configuration is experimental and has not passed full end-to-end integration tests. Not intended for production chargers or real payments.
-
 ![EV charging microhub](frontend/public/hub.png)
 
-## Highlights
+VoltMesh is a Go-based Charging Station Management System (CSMS) and React operations console for virtual EV charging networks. It demonstrates distributed WebSocket ownership, event-driven processing, fault recovery, energy-aware scheduling, tenant isolation and cloud-native deployment using a subset of OCPP 2.0.1.
 
-- WebSocket gateway with virtual charger fleet and durable SQLite offline replay.
-- Transactional inbox/outbox, duplicate and out-of-order event handling.
-- Reservation concurrency control and simulated billing in IDR.
-- Smart charging: max-min fairness, priority and deadline ordering, and manual peak cap.
-- Experimental multi-gateway deployment with PostgreSQL ownership leases and fencing.
-- React operations console, Prometheus and Grafana configuration.
+[![Verify](https://github.com/Faruuuqqq/voltmesh/actions/workflows/verify.yml/badge.svg)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/verify.yml) [![Kubernetes](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kubernetes.yml/badge.svg)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kubernetes.yml)
+
+> Release candidate under development in PR #1. Simulation only: not OCPP-certified, not approved for physical charger control, and not a real payment system. Check CI for the exact commit under evaluation.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI[React operations console] --> API[Control API]
+    API --> REDIS[Redis rate limiting]
+    API --> DB[(PostgreSQL / TimescaleDB)]
+    API -. gRPC mTLS wake .-> GW[OCPP gateway replicas]
+    DEV[Virtual charger fleet / SQLite] <-->|WebSocket| GW
+    GW --> DB
+    S[Smart charging scheduler] --> DB
+    DB --> R[Outbox relay]
+    R --> K[Kafka]
+    K --> P[Idempotent projector]
+    P --> DB
+    API -. OTLP .-> O[Jaeger / Prometheus]
+    GW -. OTLP .-> O
+    R -. OTLP .-> O
+    P -. OTLP .-> O
+```
+
+PostgreSQL is the authoritative command queue and gateway lease store. gRPC wakes are optional; polling recovers missed notifications. The transactional outbox is at-least-once, and projections deduplicate event IDs. Automatic reduction-first profiles require explicit simulator-only enablement; the default is shadow scheduling.
+
+## Engineering highlights
+
+| Area | Implementation |
+| --- | --- |
+| Backend | Go 1.24, Chi, pgx, Goose, OCPP WebSockets, protobuf/gRPC |
+| Data | PostgreSQL, optional TimescaleDB, retention and rollups, Kafka, Redis |
+| Reliability | Leases, generation fencing, outbox, SQLite replay, fault injection |
+| Security | Argon2id, short-lived JWT, rotating refresh credentials, tenant scope, optional mTLS and Kafka TLS/SCRAM |
+| Energy | Fair/priority/deadline/energy planning, persistent targets, simulated reduction-first barrier |
+| Finance | Simulated IDR bills and append-only correction ledger |
+| Frontend | React, TypeScript, TanStack Query, Recharts, Tailwind and shadcn-style primitives |
+| Infrastructure | Docker Compose, Helm, kind, Terraform for an existing cluster, OCI publish workflow |
+| Verification | Go race tests, E2E, Testcontainers, Toxiproxy, Kubernetes failover, benchmark artifacts |
 
 ## Quick start
 
@@ -23,22 +53,32 @@ VoltMesh is a virtual Charging Station Management System (CSMS) built with Go, R
 docker compose up --build -d
 ```
 
-Open http://localhost:8080 and select **Open demo workspace**. Docker Engine or Docker Desktop with Compose v2 is required. See the Indonesian guide below for demo accounts, monitoring and distributed mode.
+Open http://localhost:8080. Use **Open demo workspace** for local demonstration only. Docker Engine/Desktop with Compose v2 is required. For distributed services:
 
-## Engineering evidence
+```bash
+docker compose -f compose.yaml -f compose.distributed.yaml up --build -d
+```
 
-The original V1 benchmark reports a short 1,000-connection run (approximately 99 seconds, Kafka relay disabled), not a sustained production throughput result. V2 smart-charging unit-test results and full-build limitations are recorded in [the benchmark directory](benchmarks/README.md) and [the V2 changelog](docs/CHANGELOG-V2.md). No new runtime or integration tests were run for this branding-only release.
+![Operations dashboard — historical local screenshot](docs/screenshots/dashboard.png)
 
-## Roadmap
+## Measured engineering evidence
 
-- Verify V2 builds, Docker Compose integration and multi-gateway failover.
-- Extend distributed coordination, telemetry storage and dynamic smart charging.
-- Harden authentication, TLS and observability.
-- Validate sustained load with Kafka enabled and prepare cloud deployment.
+The Kubernetes baseline at commit `49511f7` connected 20 stations, verified gateway replacement and API scaling, and handled **13,214 requests with zero errors at 880.57 requests/s** (p95 13.42 ms). Eight concurrent clients, 15-second closed-loop read benchmark on a shared CI runner; not production capacity. [Report and raw data](docs/benchmark-report.md).
 
-## Compatibility and naming
+The 100–2,000 station matrix runs Kafka-enabled performance tests and publishes JSON artifacts. See [benchmark protocol](docs/benchmarking.md) and [CI](https://github.com/Faruuuqqq/voltmesh/actions/workflows/fleet-benchmark.yml). Historical V1 results remain separately documented.
 
-VoltMesh was previously named ChargeGrid. Existing demo credentials, Go module paths, service identifiers, metric names, historical reports and benchmark screenshots are retained to avoid breaking compatibility. The demo configuration contains public sample credentials; do not expose it to the internet or commit your own `.env` file.
+## Documentation
+
+- [Architecture and OCPP scope](docs/architecture.md)
+- [API reference](docs/api.md)
+- [Kubernetes lab](docs/kubernetes.md) · [Terraform deployment](docs/cloud-deployment.md)
+- [Session security](docs/security-sessions.md) · [Kafka TLS/SCRAM](docs/kafka-security.md) · [Certificate lifecycle](docs/certificate-lifecycle.md)
+- [Automatic simulation profiles](docs/auto-charging.md) · [Energy targets and billing](docs/ADR-006-energy-billing.md)
+- [Test and release checklist](docs/release-checklist.md) · [Benchmark report](docs/benchmark-report.md)
+
+## Compatibility
+
+VoltMesh was previously ChargeGrid. Historical module paths, demo credentials and metric names are retained for compatibility. No cloud resources are created automatically. Production infrastructure, independent electrical protection, external billing and certification are outside this demonstration.
 
 ## Panduan penggunaan (Bahasa Indonesia)
 
@@ -57,7 +97,7 @@ Gunakan Docker Desktop dengan Linux containers atau Docker Engine dan Compose v2
 
 API menyajikan hasil build React pada port yang sama. Tidak perlu membuka HTML secara langsung. Untuk menggunakan port lain, salin `.env.example` ke `.env` sebelum menjalankan Compose, lalu ubah `PORT`.
 
-### Mode distributed (V2, eksperimental)
+### Mode distributed
 
 Mode default di atas dipertahankan. Untuk mencoba API terpisah, dua gateway dan worker, gunakan:
 
@@ -65,7 +105,7 @@ Mode default di atas dipertahankan. Untuk mencoba API terpisah, dua gateway dan 
 docker compose -f compose.yaml -f compose.distributed.yaml up --build -d
 ```
 
-Lihat [panduan distributed gateway](docs/distributed.md) dan [status V2](docs/CHANGELOG-V2.md). Konfigurasi baru belum diuji end-to-end karena keterbatasan lingkungan pengerjaan. Halaman Smart charging kini menyediakan pilihan fair, priority, deadline dan peak cap manual.
+Lihat [panduan distributed gateway](docs/distributed.md) dan [status V2](docs/CHANGELOG-V2.md). Konfigurasi distributed sudah melewati pengujian CI; periksa commit yang digunakan. Halaman Smart charging kini menyediakan pilihan fair, priority, deadline dan peak cap manual.
 
 ### Akun demo
 
@@ -107,7 +147,7 @@ Default untuk demo lokal. Jangan buka port ke internet. Password demo dan kunci 
 | Penyimpanan | PostgreSQL, exclusion constraint, indeks sesi aktif, agregasi per jam |
 | Event | Inbox dan outbox transaksional, Apache Kafka, franz-go, proyeksi idempoten |
 | Console | React, TypeScript, Vite, TanStack Query, Recharts, Lucide, CSS responsif, SSE |
-| Operasi | Compose, Prometheus, Grafana, GitHub Actions, contoh Kubernetes dan Terraform lokal |
+| Operasi | Compose, Prometheus, Grafana, GitHub Actions, Helm/kind dan Terraform untuk cluster yang sudah ada |
 
 Setelan awal membuat 100 stasiun dengan dua EVSE per stasiun di lima lokasi. Simulator memulai sebagian sesi secara deterministik. Setiap EVSE memiliki satu konektor dalam demo. Riwayat 14 hari berawalan DEMO dibuat hanya saat inisialisasi supaya grafik dapat langsung digunakan. Setel `HISTORY=false` sebelum inisialisasi bila hanya menginginkan data dari simulator. Grafik membandingkan jam lengkap terakhir terhadap periode sebelumnya. Angka meter dan status menggunakan data yang terus diperbarui.
 
@@ -120,7 +160,7 @@ Jalankan `docker compose --profile monitoring up --build -d` untuk menambahkan [
 - [Pengujian dan hasil benchmark](benchmarks/README.md)
 - [Deployment Kubernetes lokal](infrastructure/README.md)
 
-**Batas penggunaan** — Mode standar menggunakan satu gateway; overlay V2 menyediakan dua gateway eksperimental. Proyek mendukung sebagian pesan OCPP 2.0.1. Seluruh kontrol daya, autentikasi pengemudi dan billing ditujukan untuk perangkat virtual. Tidak ada pembayaran asli, sertifikasi OCPP, interoperabilitas charger fisik, atau deployment cloud. Uji 1.000 perangkat merupakan uji singkat. Detail kegagalan yang diuji dan batasannya ada di laporan benchmark.
+**Batas penggunaan** — Mode standar menggunakan satu gateway; overlay distributed menyediakan dua gateway. Proyek mendukung sebagian pesan OCPP 2.0.1. Seluruh kontrol daya, autentikasi pengemudi dan billing ditujukan untuk perangkat virtual. Tidak ada pembayaran asli, sertifikasi OCPP, interoperabilitas charger fisik, atau deployment cloud. Uji 1.000 perangkat merupakan uji singkat. Detail kegagalan yang diuji dan batasannya ada di laporan benchmark.
 
 ## Jika ada kendala
 
