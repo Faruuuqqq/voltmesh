@@ -21,6 +21,8 @@ import {
   Bell,
   ChevronDown,
   Menu,
+  Moon,
+  Sun,
   ArrowRight,
   LogOut,
   Plus,
@@ -193,6 +195,8 @@ function Login({ done }: { done: (u: Row) => void }) {
   )
 }
 function Console({ user, logout }: { user: Row; logout: () => void }) {
+  const [dark,setDark]=useState(()=>{try{return localStorage.getItem('voltmesh-theme')==='dark'}catch{return false}})
+  useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light';try{localStorage.setItem('voltmesh-theme',dark?'dark':'light')}catch{};return ()=>{delete document.documentElement.dataset.theme}},[dark])
   const [route, setRoute] = useState(location.hash.slice(1)),
     [scope, setScope] = useState(''),
     [nav, setNav] = useState(false),
@@ -377,6 +381,7 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
             <span>Search stations</span>
             <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
           </Button>
+          <Button variant="legacy" size="native" className="icon theme-toggle" aria-label={dark?"Switch to light theme":"Switch to dark theme"} onClick={()=>setDark(v=>!v)}>{dark?<Sun/>:<Moon/>}</Button>
           {can('incidents') && (
             <Button variant="legacy" size="native" aria-label="Incidents" className="icon bell" onClick={() => go('incidents')}>
               <Bell />

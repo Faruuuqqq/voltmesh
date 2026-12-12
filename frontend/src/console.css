@@ -107,3 +107,30 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 .scenario-range{margin-top:18px}
 .scenario-summary{padding:15px;border:1px solid var(--line);border-radius:9px;margin:18px 0;background:var(--canvas)}
 .scenario-summary p{margin:6px 0}
+
+/* Optional console dark theme. Scope to document while the authenticated console is mounted. */
+:root[data-theme=dark]{color-scheme:dark;--ink:#e0efed;--grey:#a8bdbc;--line:#324c50;--primary:#70dfb7;--surface:#1b3035;--canvas:#122428;background:var(--canvas);color:var(--ink)}
+[data-theme=dark] .top,[data-theme=dark] .panel:not(.lab),[data-theme=dark] .modal,[data-theme=dark] .connection-strip,[data-theme=dark] .station-tile{background:var(--surface);border-color:var(--line);color:var(--ink);box-shadow:none}
+[data-theme=dark] aside{background:#102025}
+[data-theme=dark] .workspace-label{background:#193238}
+[data-theme=dark] .search,[data-theme=dark] .search kbd,[data-theme=dark] button:not(.primary):not(.danger):not(.issue):not(.link),[data-theme=dark] input,[data-theme=dark] select,[data-theme=dark] textarea,[data-theme=dark] .select,[data-theme=dark] .filter{background:#223a40;border-color:var(--line);color:var(--ink)}
+[data-theme=dark] button:not(.primary):hover,[data-theme=dark] .click:hover,[data-theme=dark] .issue:hover{background:#29474c}
+[data-theme=dark] button.primary,[data-theme=dark] .bg-primary{background:#08765e;color:#fff}
+[data-theme=dark] .danger{background:#482a2c;color:#ffc6c0;border-color:#74454a}
+[data-theme=dark] h1,[data-theme=dark] td b,[data-theme=dark] .issue b,[data-theme=dark] .stathead,[data-theme=dark] .legend b{color:var(--ink)}
+[data-theme=dark] table,[data-theme=dark] .legend>div,[data-theme=dark] .chartstat small,[data-theme=dark] .stats strong small,[data-theme=dark] .statbottom{color:var(--grey)}
+[data-theme=dark] th{background:#223a40;color:#b7cacb;border-color:var(--line)}
+[data-theme=dark] td{border-color:var(--line)}
+[data-theme=dark] .capacity-track{background:#30484c}
+[data-theme=dark] .metric .stathead span,[data-theme=dark] .site>svg{background:#294b46;color:#8de1c6}
+[data-theme=dark] .view-toggle button[aria-pressed=true],[data-theme=dark] .scenario-option[aria-pressed=true]{background:#234c43;color:#a7f4d6;border-color:#70dfb7}
+[data-theme=dark] .warn{background:#493a29;color:#ffd9a5}
+[data-theme=dark] .hint{background:#253c4d;color:#c7e0f3}
+[data-theme=dark] .live{background:#23473d;color:#a9f3ce;border-color:#386954}
+[data-theme=dark] .connection-strip .simulation-label{color:#b2d9cd}
+[data-theme=dark] .skeleton-card span,[data-theme=dark] .skeleton-chart{background:#294247}
+[data-theme=dark] .lab button{background:#4ce6ae!important;color:#102b32!important}
+[data-theme=dark] .recharts-tooltip-wrapper .recharts-default-tooltip{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important}
+[data-theme=dark] .recharts-cartesian-axis-tick text{fill:#a8bdbc}
+[data-theme=dark] .recharts-cartesian-grid line{stroke:#324c50}
+@media(max-width:390px){.workspace{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top .avatar{padding-left:5px}.top .icon{width:29px}.top .search{width:29px}}
