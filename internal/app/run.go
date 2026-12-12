@@ -16,6 +16,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+ "google.golang.org/grpc"
+ "google.golang.org/grpc/credentials"
 )
 
 // Run starts the selected service. An empty role preserves the legacy all-in-one entrypoint.
@@ -52,11 +54,17 @@ func Run(fixedRole string) {
  stopTracing,err:=observability.Configure(ctx,config.Env("OTEL_EXPORTER_OTLP_ENDPOINT",""),role,s.Owner)
  if err!=nil {log.Fatal("tracing setup: ",err)}
  defer stopTracing()
+ var rpcServerOpts []grpc.ServerOption
+ var rpcClientCreds []credentials.TransportCredentials
+ if config.Env("DISPATCH_RPC_MTLS","false")=="true" && (role=="api"||role=="gateway"){
+  creds,err:=dispatchrpc.LoadMTLS(config.Env("DISPATCH_RPC_CA",""),config.Env("DISPATCH_RPC_CERT",""),config.Env("DISPATCH_RPC_KEY",""),role=="gateway");if err!=nil{log.Fatal("RPC mTLS: ",err)}
+  if role=="gateway"{rpcServerOpts=append(rpcServerOpts,grpc.Creds(creds))}else{rpcClientCreds=append(rpcClientCreds,creds)}
+ }
  if addr:=config.Env("DISPATCH_RPC_LISTEN","");addr!="" && role=="gateway" {
-  if err:=dispatchrpc.Serve(ctx,addr,config.Secret("DISPATCH_RPC_SECRET"),s.WakeDispatch);err!=nil{log.Fatal(err)}
+  if err:=dispatchrpc.Serve(ctx,addr,config.Secret("DISPATCH_RPC_SECRET"),s.WakeDispatch,rpcServerOpts...);err!=nil{log.Fatal(err)}
  }
  if targets:=config.Env("DISPATCH_RPC_TARGETS","");targets!="" && role=="api"{
-  notifier,err:=dispatchrpc.NewNotifier(ctx,targets,config.Secret("DISPATCH_RPC_SECRET"),func(){s.RPCFailures.Add(1)},func(){s.RPCSuccess.Add(1)})
+  notifier,err:=dispatchrpc.NewNotifier(ctx,targets,config.Secret("DISPATCH_RPC_SECRET"),func(){s.RPCFailures.Add(1)},func(){s.RPCSuccess.Add(1)},rpcClientCreds...)
   if err!=nil{log.Fatal(err)}
   defer notifier.Close()
   s.NotifyDispatch=notifier.Notify

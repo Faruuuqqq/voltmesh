@@ -12,3 +12,5 @@ coverage.out
 *.tfplan
 backups/
 *.dump
+
+/certs/

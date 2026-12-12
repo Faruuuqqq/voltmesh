@@ -14,6 +14,7 @@ import (
  "google.golang.org/grpc"
  "google.golang.org/grpc/codes"
  "google.golang.org/grpc/credentials/insecure"
+ "google.golang.org/grpc/credentials"
  "google.golang.org/grpc/metadata"
  "google.golang.org/grpc/status"
  "google.golang.org/protobuf/types/known/emptypb"
@@ -38,14 +39,15 @@ func handler(srv any,ctx context.Context,dec func(any)error,interceptor grpc.Una
  if interceptor==nil{return srv.(wakeServer).Wake(ctx,req)}
  return interceptor(ctx,req,&grpc.UnaryServerInfo{Server:srv,FullMethod:method},func(ctx context.Context,r any)(any,error){return srv.(wakeServer).Wake(ctx,r.(*emptypb.Empty))})
 }
-func NewServer(secret string,notify func(context.Context))*grpc.Server {
- g:=grpc.NewServer(grpc.StatsHandler(otelgrpc.NewServerHandler()),grpc.MaxRecvMsgSize(1024))
+func NewServer(secret string,notify func(context.Context),opts ...grpc.ServerOption)*grpc.Server {
+ opts=append(opts,grpc.StatsHandler(otelgrpc.NewServerHandler()),grpc.MaxRecvMsgSize(1024))
+ g:=grpc.NewServer(opts...)
  g.RegisterService(&grpc.ServiceDesc{ServiceName:"voltmesh.dispatch.v1.Dispatch",HandlerType:(*wakeServer)(nil),Methods:[]grpc.MethodDesc{{MethodName:"Wake",Handler:handler}},Metadata:"proto/voltmesh/dispatch/v1/dispatch.proto"},&service{secret:secret,notify:notify})
  return g
 }
-func Serve(ctx context.Context,addr,secret string,notify func(context.Context))error {
+func Serve(ctx context.Context,addr,secret string,notify func(context.Context),opts ...grpc.ServerOption)error {
  l,err:=net.Listen("tcp",addr);if err!=nil{return err}
- g:=NewServer(secret,notify)
+ g:=NewServer(secret,notify,opts...)
  go func(){<-ctx.Done();g.Stop()}()
  go func(){_ = g.Serve(l)}()
  return nil
@@ -54,12 +56,13 @@ func Serve(ctx context.Context,addr,secret string,notify func(context.Context))e
 type target struct{ conn *grpc.ClientConn; pending chan context.Context }
 type Notifier struct{ targets []target; cancel context.CancelFunc; wg sync.WaitGroup }
 
-func NewNotifier(ctx context.Context,addresses,secret string,onFailure func(),onSuccess func())(*Notifier,error){
+func NewNotifier(ctx context.Context,addresses,secret string,onFailure func(),onSuccess func(),transport ...credentials.TransportCredentials)(*Notifier,error){
  ctx,cancel:=context.WithCancel(ctx)
  n:=&Notifier{cancel:cancel}
  for _,addr:=range strings.Split(addresses,","){
   addr=strings.TrimSpace(addr);if addr==""{continue}
-  c,err:=grpc.NewClient(addr,grpc.WithTransportCredentials(insecure.NewCredentials()),grpc.WithStatsHandler(otelgrpc.NewClientHandler()))
+  creds:=insecure.NewCredentials();if len(transport)>0{creds=transport[0]}
+ c,err:=grpc.NewClient(addr,grpc.WithTransportCredentials(creds),grpc.WithStatsHandler(otelgrpc.NewClientHandler()))
   if err!=nil{n.Close();return nil,err}
   t:=target{conn:c,pending:make(chan context.Context,1)}
   n.targets=append(n.targets,t)
