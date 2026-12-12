@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { Button } from './components/ui/button'
 import { useQuery, QueryClient } from '@tanstack/react-query'
 import { X, ChevronRight, ChevronLeft, CloudOff, Download, Search, ChevronDown } from 'lucide-react'
 export type Row = Record<string, any>
@@ -203,12 +204,12 @@ export function Table({
           <span>
             {start + 1}–{Math.min(start + size, rows.length)} of {rows.length}
           </span>
-          <button disabled={!start} onClick={() => set(start / size - 1)}>
+          <Button size="icon" aria-label="Previous page" disabled={!start} onClick={() => set(start / size - 1)}>
             <ChevronLeft />
-          </button>
-          <button disabled={start + size >= rows.length} onClick={() => set(start / size + 1)}>
+          </Button>
+          <Button size="icon" aria-label="Next page" disabled={start + size >= rows.length} onClick={() => set(start / size + 1)}>
             <ChevronRight />
-          </button>
+          </Button>
         </div>
       )}
     </>

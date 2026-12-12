@@ -30,6 +30,8 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
+import './tailwind.css'
+import { Button } from './components/ui/button'
 import { UI, Brand, Select, api, Row, Device, client, useData, Export } from './shared'
 import { Overview } from './Overview'
 import { Sites, Stations, Station, Sessions, Reservations, Smart, Analytics } from './Operations'
@@ -417,16 +419,16 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
                 />
               )}
               {page === 'reservations' && (
-                <button className="primary" onClick={() => props.book()}>
+                <Button variant="default" onClick={() => props.book()}>
                   <Plus />
                   New reservation
-                </button>
+                </Button>
               )}
               {user.role === 'Admin' && ['sites', 'stations'].includes(page) && (
-                <button className="primary" onClick={() => open(page === 'sites' ? 'site' : 'station')}>
+                <Button variant="default" onClick={() => open(page === 'sites' ? 'site' : 'station')}>
                   <Plus />
                   {page === 'sites' ? 'Add site' : 'Provision station'}
-                </button>
+                </Button>
               )}
             </div>
           </div>

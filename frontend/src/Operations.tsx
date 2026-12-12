@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Button } from './components/ui/button'
+import { Card } from './components/ui/card'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -480,7 +482,7 @@ export function Smart(p: UI) {
           </div>
         </div>
       </section>
-      {['Admin','Operator','Manager'].includes(p.user.role) && <section className="panel block">
+      {['Admin','Operator','Manager'].includes(p.user.role) && <Card className="panel block">
         <header><h2>Automatic charging · policy engine</h2></header>
         <p>Recalculates proposals every 10 seconds. Shadow mode never sends profiles. Simulator-only automatic dispatch requires explicit admin opt-in.</p>
         {policy.isError ? <p>Policy unavailable.</p> : <p>{policy.data?.enabled ? 'Enabled' : 'Disabled'} · Saved strategy: {policy.data?.strategy || 'fair'} · {policy.data?.dispatchState || 'Shadow'} · Last plan: {clock(policy.data?.plannedAt)}</p>}
@@ -494,9 +496,9 @@ export function Smart(p: UI) {
         <select value={targetSession} onChange={e=>setTargetSession(e.target.value)}><option value="">Select active session</option>{p.live.filter(v=>v.site===id&&!v.ended&&['Charging','Suspended'].includes(v.status)).map(v=><option key={v.station+'/'+v.id} value={JSON.stringify([v.station,v.id])}>{v.station} · {v.id}</option>)}</select>
         <label>Target total kWh <input type="number" min={0.001} value={targetKWh} onChange={e=>setTargetKWh(+e.target.value)}/></label>
         <label>Deadline <input type="datetime-local" value={targetDeadline} onChange={e=>setTargetDeadline(e.target.value)}/></label>
-        <button disabled={!targetSession||!targetDeadline||targetKWh<=0} onClick={async()=>{const [station,session]=JSON.parse(targetSession);await p.act('energy-targets',{station,id:session,targetWh:Math.round(targetKWh*1000),deadline:new Date(targetDeadline).toISOString()});await targets.refetch()}}>Save energy target</button>
+        <Button variant="default" disabled={!targetSession||!targetDeadline||targetKWh<=0} onClick={async()=>{const [station,session]=JSON.parse(targetSession);await p.act('energy-targets',{station,id:session,targetWh:Math.round(targetKWh*1000),deadline:new Date(targetDeadline).toISOString()});await targets.refetch()}}>Save energy target</Button>
         <Table cols={['Station','Transaction','Remaining kWh','Deadline']} rows={(targets.data||[]).map(v=>[v.station,v.id,num(v.remaining_wh/1000,3),clock(v.deadline)])}/>
-      </section>}
+      </Card>}
       <section className="panel">
         <header>
           <h2>Power allocation</h2>
