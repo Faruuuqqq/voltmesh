@@ -1,0 +1,9 @@
+syntax = "proto3";
+package voltmesh.dispatch.v1;
+option go_package = "chargegrid/internal/dispatchrpc";
+import "google/protobuf/empty.proto";
+
+// Wake is a best-effort notification; PostgreSQL remains the durable command queue.
+service Dispatch {
+  rpc Wake(google.protobuf.Empty) returns (google.protobuf.Empty);
+}

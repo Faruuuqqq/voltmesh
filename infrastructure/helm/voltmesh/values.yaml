@@ -1,0 +1,64 @@
+image:
+  repository: voltmesh
+  tag: dev
+  pullPolicy: IfNotPresent
+existingSecret: voltmesh-runtime
+bootstrapAdminSecret: ""
+imagePullSecrets: []
+config:
+  kafkaBrokers: kafka:9092
+  redisURL: redis://redis:6379/0
+  otlpEndpoint: ""
+  stations: 20
+  seedDemo: false
+  history: false
+  meterSeconds: 5
+  activePercent: 60
+  autoSimulation: false
+  secureCookies: false
+rpc:
+  enabled: true
+  mtls: false
+  apiSecret: ""
+  gatewaySecret: ""
+api:
+  replicas: 1
+gateway:
+  replicas: 2
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPU: 65
+worker:
+  replicas: 1
+relay:
+  replicas: 1
+projector:
+  replicas: 1
+simulator:
+  enabled: false
+  persistence:
+    enabled: false
+    existingClaim: ""
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {cpu: "1", memory: 512Mi}
+ingress:
+  enabled: false
+  className: nginx
+  host: ""
+  tlsSecret: ""
+networkPolicy:
+  enabled: false
+  # External dependency traffic is explicitly unrestricted by this demo policy.
+kafkaSecurity:
+  protocol: PLAINTEXT
+  tlsSecret: ""
+  saslSecret: ""
+certificateManagement:
+  enabled: false
+  issuerName: ""
+  issuerKind: Issuer
+  duration: 720h
+  renewBefore: 168h

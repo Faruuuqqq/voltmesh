@@ -1,0 +1,33 @@
+# Local certificates: bash scripts/generate-rpc-certs.sh
+# Each service receives only its own leaf key, certificate, and CA certificate.
+services:
+  api:
+    environment:
+      DISPATCH_RPC_MTLS: "true"
+      DISPATCH_RPC_CA: /rpc/ca.crt
+      DISPATCH_RPC_CERT: /rpc/leaf.crt
+      DISPATCH_RPC_KEY: /rpc/leaf.key
+    volumes:
+      - ./certs/rpc/ca.crt:/rpc/ca.crt:ro
+      - ./certs/rpc/api.crt:/rpc/leaf.crt:ro
+      - ./certs/rpc/api.key:/rpc/leaf.key:ro
+  gateway-a:
+    environment:
+      DISPATCH_RPC_MTLS: "true"
+      DISPATCH_RPC_CA: /rpc/ca.crt
+      DISPATCH_RPC_CERT: /rpc/leaf.crt
+      DISPATCH_RPC_KEY: /rpc/leaf.key
+    volumes:
+      - ./certs/rpc/ca.crt:/rpc/ca.crt:ro
+      - ./certs/rpc/gateway-a.crt:/rpc/leaf.crt:ro
+      - ./certs/rpc/gateway-a.key:/rpc/leaf.key:ro
+  gateway-b:
+    environment:
+      DISPATCH_RPC_MTLS: "true"
+      DISPATCH_RPC_CA: /rpc/ca.crt
+      DISPATCH_RPC_CERT: /rpc/leaf.crt
+      DISPATCH_RPC_KEY: /rpc/leaf.key
+    volumes:
+      - ./certs/rpc/ca.crt:/rpc/ca.crt:ro
+      - ./certs/rpc/gateway-b.crt:/rpc/leaf.crt:ro
+      - ./certs/rpc/gateway-b.key:/rpc/leaf.key:ro

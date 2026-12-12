@@ -1,3 +1,6 @@
+import { Input } from './components/ui/input'
+import { Card } from './components/ui/card'
+import { Button } from './components/ui/button'
 import { useState, FormEvent } from 'react'
 import { Plus, ChevronRight, Play } from 'lucide-react'
 import { UI, Row, Modal, clock, label, Select, useData, Table, Badge, Filter, Export } from './shared'
@@ -7,7 +10,7 @@ export function Incidents(p: UI) {
     (v) => f === 'All' || (f === 'Active' ? v.status !== 'Resolved' : v.status === f),
   )
   return (
-    <section className="panel">
+    <Card className="panel">
       <header>
         <Select
           value={f}
@@ -29,7 +32,7 @@ export function Incidents(p: UI) {
         ])}
         onRow={(i) => p.open('incident', data[i])}
       />
-    </section>
+    </Card>
   )
 }
 export function Explorer(p: UI & { mode: string }) {
@@ -41,23 +44,23 @@ export function Explorer(p: UI & { mode: string }) {
   const rows = data.filter((v) => JSON.stringify(v).toLowerCase().includes(q.toLowerCase()))
   if (k === 'members')
     return (
-      <section className="panel">
+      <Card className="panel">
         <header>
           <h2>Organization members</h2>
-          <button onClick={() => p.open('member')}>
+          <Button variant="legacy" size="native" onClick={() => p.open('member')}>
             <Plus /> Add member
-          </button>
+          </Button>
         </header>
         <Table
           cols={['Name', 'Email', 'Role', 'Scope']}
           rows={data.map((v) => [<b>{v.name}</b>, v.email, v.role, v.site || 'All sites'])}
         />
-      </section>
+      </Card>
     )
   const audit = k === 'audit-logs'
   const commands = k === 'commands'
   return (
-    <section className="panel">
+    <Card className="panel">
       <header className="toolbar">
         <Filter q={q} set={set} placeholder={audit ? 'Search actions' : 'Search latest messages'} />
         {!audit && (
@@ -112,7 +115,7 @@ export function Explorer(p: UI & { mode: string }) {
         )}
         onRow={(i) => p.open('json', rows[i])}
       />
-    </section>
+    </Card>
   )
 }
 const scenarios = [
@@ -148,19 +151,19 @@ export function Lab(p: UI) {
   }
   return (
     <>
-      <section className="lab panel">
+      <Card className="lab panel">
         <div>
           <small>CHARGEGRID SIMULATOR</small>
           <h2>Virtual charging network</h2>
           <p>
             {p.devices.filter((d) => d.online).length} of {p.devices.length} stations online · OCPP 2.0.1
           </p>
-          <button onClick={() => p.go('events')}>
+          <Button variant="legacy" size="native" onClick={() => p.go('events')}>
             Inspect events <ChevronRight />
-          </button>
+          </Button>
         </div>
-      </section>
-      <section className="panel block">
+      </Card>
+      <Card className="panel block">
         <h2>Run a scenario</h2>
         <div className="fields">
           <label>
@@ -182,7 +185,7 @@ export function Lab(p: UI) {
         {!target && (
           <label>
             First {percent}% of the fleet, ordered by station ID
-            <input
+            <Input
               type="range"
               min="1"
               max="100"
@@ -192,14 +195,14 @@ export function Lab(p: UI) {
           </label>
         )}
         <p>{scenarios.find((s) => s[0] === a)?.[2]}</p>
-        <button className="primary" onClick={run}>
+        <Button variant="legacy" size="native" className="primary" onClick={run}>
           <Play />
           Run scenario
-        </button>
+        </Button>
         {log.slice(0, 4).map((s, i) => (
           <p key={i}>{s}</p>
         ))}
-      </section>
+      </Card>
     </>
   )
 }
@@ -247,7 +250,7 @@ export function Dialog(p: UI & { kind: string; data: Row; close: () => void }) {
   const field = (name: string, label: string, type = 'text', def?: string | number) => (
     <label>
       {label}
-      <input
+      <Input
         required
         name={name}
         type={type}
@@ -281,7 +284,7 @@ export function Dialog(p: UI & { kind: string; data: Row; close: () => void }) {
         </>
       ) : kind === 'find' ? (
         <>
-          <input
+          <Input
             autoFocus
             placeholder="Search by station ID, site or city"
             value={q}
@@ -293,7 +296,7 @@ export function Dialog(p: UI & { kind: string; data: Row; close: () => void }) {
             )
             .slice(0, 10)
             .map((d) => (
-              <button
+              <Button variant="legacy" size="native"
                 key={d.id}
                 className="lookup"
                 onClick={() => {
@@ -303,7 +306,7 @@ export function Dialog(p: UI & { kind: string; data: Row; close: () => void }) {
               >
                 <b>{d.id}</b> {d.site_name}
                 <ChevronRight />
-              </button>
+              </Button>
             ))}
         </>
       ) : (
@@ -336,7 +339,7 @@ export function Dialog(p: UI & { kind: string; data: Row; close: () => void }) {
               </label>
               <label>
                 Start time (WIB) · leave blank for now
-                <input type="datetime-local" name="starts" />
+                <Input type="datetime-local" name="starts" />
               </label>
               {field('minutes', 'Duration in minutes', 'number', 30)}
               <small>Scheduled bookings are sent to the station at the start time.</small>
@@ -405,9 +408,9 @@ export function Dialog(p: UI & { kind: string; data: Row; close: () => void }) {
               <small>Managers require a site.</small>
             </>
           )}
-          <button disabled={busy} className="primary">
+          <Button variant="legacy" size="native" disabled={busy} className="primary">
             {busy ? 'Submitting…' : kind === 'reserve' ? 'Request reservation' : 'Save changes'}
-          </button>
+          </Button>
         </form>
       )}
     </Modal>

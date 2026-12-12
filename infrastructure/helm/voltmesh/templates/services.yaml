@@ -1,0 +1,19 @@
+{{- $root := . -}}
+{{- range $role := list "api" "gateway" "worker" "relay" "projector" }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $root.Release.Name }}-{{ $role }}
+  labels:
+    {{- include "voltmesh.labels" $root | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ $root.Release.Name | quote }}
+    app.kubernetes.io/component: {{ $role }}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+    {{- if and (eq $role "gateway") $root.Values.rpc.enabled }}
+    - {name: grpc, port: 9091, targetPort: grpc}
+    {{- end }}
+{{- end }}

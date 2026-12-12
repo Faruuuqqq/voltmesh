@@ -36,7 +36,10 @@ func Device(id, secret string) string {
 }
 func Digest(s string) []byte { v := sha256.Sum256([]byte(s)); return v[:] }
 func (u User) Sign(key []byte) (string, error) {
-	u.ExpiresAt = jwt.NewNumericDate(time.Now().Add(60 * time.Minute))
+	ttl:=60*time.Minute
+ if u.ID!=""{ttl=15*time.Minute}
+ u.ExpiresAt = jwt.NewNumericDate(time.Now().Add(ttl))
+ u.IssuedAt=jwt.NewNumericDate(time.Now())
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, u).SignedString(key)
 }
 func Parse(token string, key []byte) (User, error) {

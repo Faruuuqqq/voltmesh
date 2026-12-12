@@ -1,0 +1,101 @@
+{
+  "sourceRun": 48960253278,
+  "sourceJob": 150587566700,
+  "fleet": {
+    "commit": "a54ed2f9bba0c7c04f466f37fb2ed9e3e925461f",
+    "stationCount": 100,
+    "meterSeconds": 5,
+    "cpuCount": 4,
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.43",
+    "measurementSeconds": 59.289,
+    "minimumOnline": 100,
+    "transactionEventsPerSecond": 24.085,
+    "projectedEventsPerSecond": 27.459,
+    "peakOutboxPending": 0
+  },
+  "api": {
+    "timestamp": "2026-12-12T09:58:19.857764+00:00",
+    "commit": "a54ed2f9bba0c7c04f466f37fb2ed9e3e925461f",
+    "method": "closed-loop; latency of successful reads",
+    "baseURL": "http://127.0.0.1:8080",
+    "concurrency": 8,
+    "durationSeconds": 30.005,
+    "overall": {
+      "requests": 33211,
+      "successful": 33211,
+      "errors": 0,
+      "errorRate": 0,
+      "requestsPerSecond": 1106.833,
+      "successfulPerSecond": 1106.833,
+      "latencyMs": {
+        "p50": 6.426,
+        "p95": 13.38,
+        "p99": 16.579,
+        "mean": 7.224,
+        "max": 62.648
+      }
+    },
+    "endpoints": {
+      "sites": {
+        "requests": 8302,
+        "successful": 8302,
+        "errors": 0,
+        "errorRate": 0,
+        "requestsPerSecond": 276.683,
+        "successfulPerSecond": 276.683,
+        "latencyMs": {
+          "p50": 5.224,
+          "p95": 8.962,
+          "p99": 11.401,
+          "mean": 5.526,
+          "max": 21.631
+        }
+      },
+      "stations": {
+        "requests": 8304,
+        "successful": 8304,
+        "errors": 0,
+        "errorRate": 0,
+        "requestsPerSecond": 276.75,
+        "successfulPerSecond": 276.75,
+        "latencyMs": {
+          "p50": 11.142,
+          "p95": 15.85,
+          "p99": 20.912,
+          "mean": 11.545,
+          "max": 62.648
+        }
+      },
+      "sessions": {
+        "requests": 8302,
+        "successful": 8302,
+        "errors": 0,
+        "errorRate": 0,
+        "requestsPerSecond": 276.683,
+        "successfulPerSecond": 276.683,
+        "latencyMs": {
+          "p50": 6.716,
+          "p95": 10.732,
+          "p99": 13.532,
+          "mean": 7.028,
+          "max": 25.699
+        }
+      },
+      "analytics": {
+        "requests": 8303,
+        "successful": 8303,
+        "errors": 0,
+        "errorRate": 0,
+        "requestsPerSecond": 276.717,
+        "successfulPerSecond": 276.717,
+        "latencyMs": {
+          "p50": 4.514,
+          "p95": 8.045,
+          "p99": 10.591,
+          "mean": 4.796,
+          "max": 20.882
+        }
+      }
+    }
+  }
+}

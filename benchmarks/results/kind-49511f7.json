@@ -1,0 +1,85 @@
+{
+  "timestamp": "2026-12-12T09:55:33.834514+00:00",
+  "commit": "49511f7eff097b2c176cbf6c3d71e41fcd201d8e",
+  "method": "closed-loop; latency of successful reads",
+  "baseURL": "http://127.0.0.1:8080",
+  "concurrency": 8,
+  "durationSeconds": 15.006,
+  "overall": {
+    "requests": 13214,
+    "successful": 13214,
+    "errors": 0,
+    "errorRate": 0,
+    "requestsPerSecond": 880.569,
+    "successfulPerSecond": 880.569,
+    "latencyMs": {
+      "p50": 8.645,
+      "p95": 13.419,
+      "p99": 16.949,
+      "mean": 9.079,
+      "max": 49.924
+    }
+  },
+  "endpoints": {
+    "sites": {
+      "requests": 3303,
+      "successful": 3303,
+      "errors": 0,
+      "errorRate": 0,
+      "requestsPerSecond": 220.109,
+      "successfulPerSecond": 220.109,
+      "latencyMs": {
+        "p50": 8.038,
+        "p95": 11.724,
+        "p99": 14.762,
+        "mean": 8.355,
+        "max": 33.442
+      }
+    },
+    "stations": {
+      "requests": 3304,
+      "successful": 3304,
+      "errors": 0,
+      "errorRate": 0,
+      "requestsPerSecond": 220.176,
+      "successfulPerSecond": 220.176,
+      "latencyMs": {
+        "p50": 10.461,
+        "p95": 15.421,
+        "p99": 19.892,
+        "mean": 10.901,
+        "max": 49.924
+      }
+    },
+    "sessions": {
+      "requests": 3305,
+      "successful": 3305,
+      "errors": 0,
+      "errorRate": 0,
+      "requestsPerSecond": 220.242,
+      "successfulPerSecond": 220.242,
+      "latencyMs": {
+        "p50": 8.699,
+        "p95": 12.697,
+        "p99": 16.039,
+        "mean": 9.048,
+        "max": 46.319
+      }
+    },
+    "analytics": {
+      "requests": 3302,
+      "successful": 3302,
+      "errors": 0,
+      "errorRate": 0,
+      "requestsPerSecond": 220.042,
+      "successfulPerSecond": 220.042,
+      "latencyMs": {
+        "p50": 7.664,
+        "p95": 11.259,
+        "p99": 14.571,
+        "mean": 8.011,
+        "max": 44.937
+      }
+    }
+  }
+}

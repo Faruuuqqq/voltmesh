@@ -1,3 +1,5 @@
+import { Card } from './components/ui/card'
+import { Button } from './components/ui/button'
 import { useState } from 'react'
 import {
   ResponsiveContainer,
@@ -58,7 +60,7 @@ function Distribution({ devices }: UI) {
     .map((name) => ({ name, value: counts[name] || 0 }))
     .filter((v) => v.name !== 'Unavailable' || v.value)
   return (
-    <section className="panel distribution">
+    <Card className="panel distribution">
       <header>
         <h2>Station status</h2>
         <RadioTower size={18} />
@@ -96,7 +98,7 @@ function Distribution({ devices }: UI) {
           </div>
         ))}
       </div>
-    </section>
+    </Card>
   )
 }
 export function Energy({ site, analytics = false }: { site: string; analytics?: boolean }) {
@@ -127,7 +129,7 @@ export function Energy({ site, analytics = false }: { site: string; analytics?: 
   const sum = data.reduce((a, b) => a + b.current, 0)
   const prev = data.reduce((a, b) => a + b.previous, 0)
   return (
-    <section className="panel energy">
+    <Card className="panel energy">
       <header>
         <h2>Energy delivered</h2>
         <div className="row">
@@ -209,7 +211,7 @@ export function Energy({ site, analytics = false }: { site: string; analytics?: 
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-    </section>
+    </Card>
   )
 }
 export function KPIs({ devices, sites, live, site }: UI) {
@@ -260,7 +262,7 @@ export function KPIs({ devices, sites, live, site }: UI) {
   return (
     <div className="stats">
       {cards.map((c) => (
-        <section key={c.title} className="panel">
+        <Card key={c.title} className="panel">
           <div className="stathead">
             {c.title}
             <span style={{ color: c.color, background: c.color + '13' }}>
@@ -280,7 +282,7 @@ export function KPIs({ devices, sites, live, site }: UI) {
               </>
             )}
           </div>
-        </section>
+        </Card>
       ))}
     </div>
   )
@@ -296,15 +298,15 @@ export function Overview(props: UI) {
         <Distribution {...props} />
       </div>
       <div className="split bottom">
-        <section className="panel">
+        <Card className="panel">
           <header>
             <h2>
               Live sessions <span className="count">{live.length}</span>
             </h2>
             {props.user.role !== 'Finance' && (
-              <button className="link" onClick={() => go('sessions')}>
+              <Button variant="legacy" size="native" className="link" onClick={() => go('sessions')}>
                 View all <ArrowRight />
-              </button>
+              </Button>
             )}
           </header>
           <Table
@@ -321,18 +323,18 @@ export function Overview(props: UI) {
             onRow={(i) => go('station/' + live[i].station)}
             empty="No active sessions"
           />
-        </section>
-        <section className="panel">
+        </Card>
+        <Card className="panel">
           <header>
             <h2>Recent incidents</h2>
             {props.user.role !== 'Finance' && (
-              <button className="link" onClick={() => go('incidents')}>
+              <Button variant="legacy" size="native" className="link" onClick={() => go('incidents')}>
                 View all <ArrowRight />
-              </button>
+              </Button>
             )}
           </header>
           {incidents.slice(0, 4).map((v) => (
-            <button key={v.id} className="issue" onClick={() => open('incident', v)}>
+            <Button variant="legacy" size="native" key={v.id} className="issue" onClick={() => open('incident', v)}>
               <span>{v.kind === 'DEVICE_OFFLINE' ? <Unplug /> : <TriangleAlert />}</span>
               <div>
                 <b>{label(v.kind)}</b>
@@ -341,7 +343,7 @@ export function Overview(props: UI) {
                 </small>
               </div>
               <ChevronRight />
-            </button>
+            </Button>
           ))}
           {!incidents.length && (
             <div className="empty">
@@ -349,7 +351,7 @@ export function Overview(props: UI) {
               No open incidents
             </div>
           )}
-        </section>
+        </Card>
       </div>
     </>
   )

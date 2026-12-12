@@ -1,0 +1,5 @@
+# Session security
+
+Login issues 15-minute JWT access tokens and 24-hour opaque refresh credentials. Refresh tokens are stored as SHA-256 digests, rotated in a row-locked transaction, and delivered in HttpOnly SameSite=Strict cookies. Logout revokes the server-side session. The API checks the session and current role/scope on every protected request; SSE checks it on each heartbeat. The app requires session-backed tokens, while isolated tests can still construct legacy signed users. Absolute refresh expiry is fixed; previous refresh tokens are rejected but replay does not revoke the whole family. Direct TLS sets Secure cookies; behind a TLS proxy terminate TLS at the app or configure trusted proxy handling before public deployment.
+
+Admin station credential rotation returns a new random secret once and fences old connection generations. Existing WebSocket sessions lose authorization on their next message; the operator must update device configuration. Do not rotate simulator-managed credentials unless the simulator is reconfigured. No password reset or automated certificate renewal is included.

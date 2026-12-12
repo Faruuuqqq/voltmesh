@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+ "go.opentelemetry.io/otel"
 )
 
 type chargingPreference struct {
@@ -23,8 +24,10 @@ type chargingPreference struct {
 	EVSE     int       `json:"evse"`
 	Priority int       `json:"priority"`
 	Deadline time.Time `json:"deadline"`
+	RemainingWh *int64 `json:"remainingWh"`
 }
 type input struct {
+	PreviewOnly bool `json:"previewOnly"`
 	Strategy                                                                                      string               `json:"strategy"`
 	PeakW                                                                                         int                  `json:"peakW"`
 	Preferences                                                                                   []chargingPreference `json:"preferences"`
@@ -36,7 +39,8 @@ type input struct {
 var validID = regexp.MustCompile("^[A-Z0-9-]{2,32}$")
 
 func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
-	ctx := r.Context()
+	ctx,span := otel.Tracer("voltmesh.api").Start(r.Context(),"api.write")
+ defer span.End()
 	kind := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/"), "/")[0]
 	id := chi.URLParam(r, "id")
 	var a input
@@ -129,6 +133,12 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
 		}
 		if kind == "stations" {
 			a.Station = id
+   if a.Action=="ClearChargingProfile" || a.Action=="Reset"{
+    var lockedSite string
+    if tx.QueryRow(ctx,`SELECT l.id FROM stations t JOIN sites l ON l.id=t.site WHERE t.id=$1 AND l.org=$2 AND ($3='' OR l.id=$3) FOR UPDATE OF l`,id,u.Org,u.Site).Scan(&lockedSite)!=nil{deny(w);return}
+    var automatic bool
+    if tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM charging_policies WHERE site=$1 AND enabled AND auto_dispatch) OR EXISTS(SELECT 1 FROM commands c JOIN stations t ON t.id=c.station WHERE t.site=$1 AND c.auto_profile AND c.status IN ('Queued','Sent'))`,lockedSite).Scan(&automatic)!=nil || automatic{fail(w,409,"Automatic profiles must be disabled and settled first");return}
+   }
 		}
 		target = fmt.Sprintf("%s · EVSE %d", a.Station, a.EVSE)
 		var online bool
@@ -254,8 +264,12 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
 			bad("Capacity must be between 1 and 100,000 kW")
 			return
 		}
-		if a.PeakW < 0 || a.PeakW > a.CapacityW || !slices.Contains([]string{"", "fair", "priority", "deadline"}, a.Strategy) {
+		if a.PeakW < 0 || a.PeakW > a.CapacityW || !slices.Contains([]string{"", "fair", "priority", "deadline", "energy"}, a.Strategy) {
 			bad("Invalid strategy or peak limit")
+			return
+		}
+		if a.Strategy == "energy" && !a.PreviewOnly {
+			bad("Energy target planning is preview-only")
 			return
 		}
 		if len(a.Preferences) > 10000 {
@@ -273,11 +287,18 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
 		}
 		act = "SetChargingProfile"
 		site = id
-		if tx.QueryRow(ctx, "UPDATE sites SET capacity_w=$3 WHERE id=$1 AND org=$2 RETURNING id", id, u.Org, a.CapacityW).Scan(&site) != nil {
+		siteSQL := "UPDATE sites SET capacity_w=$3 WHERE id=$1 AND org=$2 RETURNING id"
+		siteArgs := []any{id,u.Org,a.CapacityW}
+		if a.PreviewOnly { siteSQL = "SELECT id FROM sites WHERE id=$1 AND org=$2"; siteArgs = siteArgs[:2] }
+		if tx.QueryRow(ctx, siteSQL, siteArgs...).Scan(&site) != nil {
 			deny(w)
 			return
 		}
-		rows, err := tx.Query(ctx, `SELECT v.station,v.evse,v.max_w FROM evses v JOIN stations t ON t.id=v.station WHERE t.site=$1 ORDER BY v.station,v.evse FOR UPDATE OF v`, id)
+		if !a.PreviewOnly {
+ var automatic bool
+ if tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM charging_policies WHERE site=$1 AND enabled AND auto_dispatch) OR EXISTS(SELECT 1 FROM commands c JOIN stations t ON t.id=c.station WHERE t.site=$1 AND c.auto_profile AND c.status IN ('Queued','Sent'))`,site).Scan(&automatic)!=nil||automatic{fail(w,409,"Automatic profiles must be disabled and settled first");return}
+ }
+ rows, err := tx.Query(ctx, `SELECT v.station,v.evse,v.max_w FROM evses v JOIN stations t ON t.id=v.station WHERE t.site=$1 ORDER BY v.station,v.evse FOR UPDATE OF v`, id)
 		if err != nil {
 			dbErr(err)
 			return
@@ -301,14 +322,22 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
 			return
 		}
 		requests := make([]smartcharging.Request, len(dem))
+		energyRequests := make([]smartcharging.EnergyRequest,len(dem))
 		for i, d := range dem {
 			key := fmt.Sprintf("%s/%d", ids[i], evs[i])
 			p := prefs[key]
 			requests[i] = smartcharging.Request{Demand: d, Priority: p.Priority, Deadline: p.Deadline}
+			energyRequests[i] = smartcharging.EnergyRequest{Demand:d,RemainingWh:p.RemainingWh,Deadline:p.Deadline}
 			delete(prefs, key)
 		}
 		if len(prefs) > 0 {
 			bad("Preferences must refer to EVSEs in the selected site")
+			return
+		}
+		if a.Strategy == "energy" {
+			alloc, err := smartcharging.PlanEnergy(time.Now(),a.CapacityW,a.PeakW,energyRequests)
+			if err != nil { bad(err.Error()); return }
+			send(w,200,M{"status":"Preview","allocations":alloc,"stations":ids,"evses":evs})
 			return
 		}
 		watts, err := smartcharging.Plan(a.CapacityW, a.PeakW, a.Strategy, requests)
@@ -316,6 +345,7 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
 			bad(err.Error())
 			return
 		}
+		if a.PreviewOnly { send(w,200,M{"status":"Preview","watts":watts,"stations":ids,"evses":evs}); return }
 		var cmds []string
 		for i, v := range watts {
 			cid, err := queue(ctx, tx, ids[i], evs[i], act, profile(evs[i], v), nil)
@@ -426,5 +456,6 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
 		dbErr(e)
 		return
 	}
+	if s.NotifyDispatch!=nil && (kind=="stations" || kind=="sites" || kind=="reservations"){s.NotifyDispatch(ctx)}
 	send(w, status, out)
 }

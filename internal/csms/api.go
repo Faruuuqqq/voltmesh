@@ -28,11 +28,11 @@ func (s *Server) protect(fn endpoint) http.HandlerFunc {
 			}
 		}
 		u, e := auth.Parse(raw, s.Key)
-		if e != nil {
+		if e != nil || !s.sessionValid(r.Context(),u) {
 			fail(w, 401, "Sign in again")
 			return
 		}
-		if r.Method != "GET" && !s.allow("u"+u.Email, 3000) {
+		if r.Method != "GET" && !s.allowAPI(r.Context(),"u:"+u.Org+":"+u.Email, 3000) {
 			fail(w, 429, "Too many actions")
 			return
 		}
@@ -60,7 +60,8 @@ func (s *Server) Router() http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	})
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+	r.Get("/livez",func(w http.ResponseWriter,r *http.Request){send(w,200,M{"ok":true})})
+ r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if s.DB.Ping(r.Context()) != nil {
 			fail(w, 503, "Database unavailable")
 			return
@@ -77,13 +78,16 @@ func (s *Server) Router() http.Handler {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Get("/auth/info", func(w http.ResponseWriter, r *http.Request) { send(w, 200, M{"demo": s.Demo}) })
 		r.Post("/auth/login", s.login)
-		r.Post("/auth/logout", func(w http.ResponseWriter, r *http.Request) {
-			http.SetCookie(w, &http.Cookie{Name: "cg_token", Path: "/", MaxAge: -1, HttpOnly: true})
-			send(w, 200, M{"ok": true})
-		})
+		r.Post("/auth/logout",s.logout)
+ r.Post("/auth/refresh",s.refresh)
+ r.Post("/stations/{id}/rotate-credential",s.protect(s.rotateCredential))
 		r.Get("/me", s.protect(func(w http.ResponseWriter, r *http.Request, u auth.User) { send(w, 200, u) }))
 		r.Get("/events/stream", s.protect(s.stream))
-		for _, p := range []string{"sites", "sites/{id}/power", "stations", "stations/{id}", "stations/{id}/telemetry", "sessions", "sessions/{id}", "commands", "commands/{id}", "reservations", "incidents", "incidents/{id}/actions", "billing", "audit-logs", "events", "analytics", "members"} {
+ r.Post("/energy-targets",s.protect(s.energyTarget))
+ r.Post("/billing-corrections",s.protect(s.billingCorrection))
+		r.Get("/sites/{id}/charging-policy", s.protect(s.chargingPolicy))
+		r.Post("/sites/{id}/charging-policy", s.protect(s.chargingPolicy))
+		for _, p := range []string{"sites", "sites/{id}/power", "stations", "stations/{id}", "stations/{id}/telemetry", "sessions", "sessions/{id}", "commands", "commands/{id}", "reservations", "incidents", "incidents/{id}/actions", "billing", "billing-discrepancies", "billing-adjustments", "energy-targets", "audit-logs", "events", "analytics", "members"} {
 			r.Get("/"+p, s.protect(s.read))
 		}
 		for _, p := range []string{"sites", "stations", "stations/{id}/commands", "sites/{id}/charging-plan", "reservations", "simulation", "members"} {
@@ -98,7 +102,7 @@ func (s *Server) Router() http.Handler {
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var p struct{ Email, Password string }
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if json.NewDecoder(r.Body).Decode(&p) != nil || !s.allow("login"+ip, 30) {
+	if json.NewDecoder(r.Body).Decode(&p) != nil || !s.allowAPI(r.Context(),"login:"+ip, 30) {
 		fail(w, 429, "Please try again later")
 		return
 	}
@@ -108,13 +112,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, 401, "Invalid email or password")
 		return
 	}
-	tok, e := u.Sign(s.Key)
-	if e != nil {
-		fail(w, 500, "Cannot create session")
-		return
-	}
-	http.SetCookie(w, &http.Cookie{Name: "cg_token", Value: tok, Path: "/", MaxAge: 3600, HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteStrictMode})
-	send(w, 200, M{"user": u, "token": tok})
+	s.createSession(w,r,u)
 }
 
 // The SSE payload is an invalidation signal only. No cross-tenant data is broadcast.
@@ -124,6 +122,7 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, u auth.User) {
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
 	for time.Now().Before(u.ExpiresAt.Time) {
+ if !s.sessionValid(r.Context(),u){return}
 		if _, e := fmt.Fprintf(w, "data: %d\n\n", time.Now().Unix()); e != nil {
 			return
 		}
@@ -202,6 +201,15 @@ func (s *Server) read(w http.ResponseWriter, r *http.Request, u auth.User) {
 			q += " AND x.ended IS NULL AND x.status!='Ended'"
 		}
 		q += " ORDER BY x.ended IS NULL DESC,coalesce(x.ended,x.started) DESC LIMIT 3000"
+	case "energy-targets":
+ if !allowed(u,"Operator","Manager"){deny(w);return}
+ q="SELECT x.*,s.energy_wh,greatest(x.target_wh-s.energy_wh,0) remaining_wh FROM energy_targets x JOIN fleet f ON f.id=x.station JOIN sessions s ON s.station=x.station AND s.id=x.id ORDER BY x.updated DESC LIMIT 500"
+ case "billing-adjustments":
+ if !allowed(u,"Finance","Operator","Manager"){deny(w);return}
+ q="SELECT x.*,f.site_name FROM billing_adjustments x JOIN fleet f ON f.id=x.station ORDER BY x.created DESC LIMIT 500"
+ case "billing-discrepancies":
+		if !allowed(u, "Finance", "Operator", "Manager") { deny(w); return }
+		q = "SELECT x.*,f.site_name,f.site FROM billing_discrepancies x JOIN fleet f ON f.id=x.station ORDER BY x.station,x.id LIMIT 500"
 	case "reservations":
 		q = "SELECT x.*,f.site_name FROM reservations x JOIN fleet f ON f.id=x.station"
 		if u.Role == "Driver" {

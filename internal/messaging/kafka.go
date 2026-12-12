@@ -10,8 +10,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"log"
+ "os"
 	"strings"
 	"time"
+ "go.opentelemetry.io/otel"
+ "go.opentelemetry.io/otel/propagation"
+ "go.opentelemetry.io/otel/trace"
 )
 
 type envelope struct {
@@ -24,22 +28,36 @@ type envelope struct {
 var topics = []string{"charging.station.events", "charging.transaction.events", "charging.telemetry.events", "charging.command.events", "charging.reservation.events", "charging.billing.events", "charging.incident.events"}
 
 func Start(ctx context.Context, db *pgxpool.Pool, address string) error {
+	return StartMode(ctx, db, address, "all")
+}
+
+// StartMode separates relay and projection workers while preserving the legacy combined mode.
+func StartMode(ctx context.Context, db *pgxpool.Pool, address, mode string) error {
+	if mode != "all" && mode != "relay" && mode != "projector" && mode != "off" {
+		return fmt.Errorf("invalid Kafka role %q", mode)
+	}
+	if mode == "off" { return nil }
 	if address == "" {
 		log.Print("Kafka disabled; events retained in outbox")
 		return nil
 	}
 	servers := kgo.SeedBrokers(strings.Split(address, ",")...)
-	out, e := kgo.NewClient(servers, kgo.AllowAutoTopicCreation(), kgo.RecordDeliveryTimeout(10*time.Second))
+ security,err:=securityOptions(os.Getenv);if err!=nil{return err}
+ base:=append([]kgo.Opt{servers},security...)
+	out, e := kgo.NewClient(append(append([]kgo.Opt{},base...),kgo.AllowAutoTopicCreation(),kgo.RecordDeliveryTimeout(10*time.Second))...)
 	if e != nil {
 		return e
 	}
-	in, e := kgo.NewClient(servers, kgo.AllowAutoTopicCreation(), kgo.ConsumeTopics(topics...), kgo.ConsumerGroup("cg-projection-v1"), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
-	if e != nil {
-		out.Close()
-		return e
+	var in *kgo.Client
+	if mode != "relay" {
+		in, e = kgo.NewClient(append(append([]kgo.Opt{},base...),kgo.AllowAutoTopicCreation(),kgo.ConsumeTopics(topics...),kgo.ConsumerGroup("cg-projection-v1"),kgo.DisableAutoCommit(),kgo.BlockRebalanceOnPoll())...)
+		if e != nil {
+			out.Close()
+			return e
+		}
 	}
+	if mode != "projector" {
 	go func() {
-		defer out.Close()
 		for ctx.Err() == nil {
 			n, e := publish(ctx, db, out)
 			if e != nil {
@@ -50,6 +68,8 @@ func Start(ctx context.Context, db *pgxpool.Pool, address string) error {
 			}
 		}
 	}()
+	}
+	if in != nil {
 	go func() {
 		defer func() { in.AllowRebalance(); in.Close() }()
 		for ctx.Err() == nil {
@@ -68,6 +88,7 @@ func Start(ctx context.Context, db *pgxpool.Pool, address string) error {
 			var ids []int64
 			var names []string
 			var dead []*kgo.Record
+ var links []trace.Link
 			for _, r := range records {
 				var v envelope
 				if json.Unmarshal(r.Value, &v) != nil || v.ID < 1 || v.Topic != r.Topic || !json.Valid(v.Data) {
@@ -76,8 +97,12 @@ func Start(ctx context.Context, db *pgxpool.Pool, address string) error {
 					dead = append(dead, &kgo.Record{Topic: "charging.deadletter.events", Key: []byte(fmt.Sprintf("%s:%d:%d", r.Topic, r.Partition, r.Offset)), Value: body})
 					continue
 				}
-				ids = append(ids, v.ID)
-				names = append(names, r.Topic)
+				carrier:=propagation.MapCarrier{}
+ for _,h:=range r.Headers{if h.Key=="traceparent"||h.Key=="tracestate"{carrier.Set(h.Key,string(h.Value))}}
+ sc:=trace.SpanContextFromContext(propagation.TraceContext{}.Extract(ctx,carrier))
+ if sc.IsValid() && len(links)<128{links=append(links,trace.Link{SpanContext:sc})}
+ ids = append(ids, v.ID)
+ names = append(names, r.Topic)
 			}
 			// Retry the complete batch before allowing a rebalance or committing offsets.
 			for ctx.Err() == nil {
@@ -90,7 +115,9 @@ func Start(ctx context.Context, db *pgxpool.Pool, address string) error {
 					dead = nil
 				}
 				if len(ids) > 0 {
-					if e := Project(ctx, db, ids, names); e != nil {
+					projectCtx,span:=otel.Tracer("voltmesh.kafka").Start(ctx,"kafka.project",trace.WithNewRoot(),trace.WithLinks(links...),trace.WithSpanKind(trace.SpanKindConsumer))
+ e:=Project(projectCtx, db, ids, names);span.End()
+ if e != nil {
 						log.Println("consumer retry", e)
 						time.Sleep(time.Second)
 						continue
@@ -106,6 +133,9 @@ func Start(ctx context.Context, db *pgxpool.Pool, address string) error {
 			in.AllowRebalance()
 		}
 	}()
+	}
+	// The producer is also used for dead letters by the projector.
+	go func() { <-ctx.Done(); out.Close() }()
 	return nil
 }
 func publish(ctx context.Context, db *pgxpool.Pool, c *kgo.Client) (int, error) {
@@ -119,7 +149,7 @@ func publish(ctx context.Context, db *pgxpool.Pool, c *kgo.Client) (int, error) 
 	if e = tx.QueryRow(ctx, "SELECT pg_try_advisory_xact_lock(432018201)").Scan(&acquired); e != nil || !acquired {
 		return 0, e
 	}
-	rows, e := tx.Query(ctx, "SELECT id,topic,key,payload FROM outbox WHERE published IS NULL ORDER BY id LIMIT 500")
+	rows, e := tx.Query(ctx, "SELECT id,topic,key,payload,traceparent,tracestate FROM outbox WHERE published IS NULL ORDER BY id LIMIT 500")
 	if e != nil {
 		return 0, e
 	}
@@ -128,14 +158,20 @@ func publish(ctx context.Context, db *pgxpool.Pool, c *kgo.Client) (int, error) 
 	var ids []int64
 	for rows.Next() {
 		var v envelope
-		if e = rows.Scan(&v.ID, &v.Topic, &v.Key, &v.Data); e != nil {
+ var parent,state string
+		if e = rows.Scan(&v.ID, &v.Topic, &v.Key, &v.Data,&parent,&state); e != nil {
 			return 0, e
 		}
 		b, e := json.Marshal(v)
 		if e != nil {
 			return 0, e
 		}
-		records = append(records, &kgo.Record{Topic: v.Topic, Key: []byte(v.Key), Value: b})
+		carrier:=propagation.MapCarrier{"traceparent":parent,"tracestate":state}
+ publishCtx,span:=otel.Tracer("voltmesh.kafka").Start(propagation.TraceContext{}.Extract(ctx,carrier),"kafka.enqueue",trace.WithSpanKind(trace.SpanKindProducer))
+ headers:=propagation.MapCarrier{};propagation.TraceContext{}.Inject(publishCtx,headers)
+ record:=&kgo.Record{Topic:v.Topic,Key:[]byte(v.Key),Value:b}
+ for key,value:=range headers{record.Headers=append(record.Headers,kgo.RecordHeader{Key:key,Value:[]byte(value)})}
+ span.End();records=append(records,record)
 		ids = append(ids, v.ID)
 	}
 	rows.Close()

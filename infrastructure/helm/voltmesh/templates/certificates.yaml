@@ -1,0 +1,33 @@
+{{- if .Values.certificateManagement.enabled }}
+{{- if not (and .Values.rpc.enabled .Values.rpc.mtls) }}{{ fail "certificateManagement requires RPC mTLS" }}{{ end }}
+{{- $root := . }}
+{{- range $role := list "api" "gateway" }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $root.Release.Name }}-{{ $role }}-rpc
+spec:
+  secretName: {{ if eq $role "api" }}{{ required "rpc.apiSecret required" $root.Values.rpc.apiSecret }}{{ else }}{{ required "rpc.gatewaySecret required" $root.Values.rpc.gatewaySecret }}{{ end }}
+  duration: {{ $root.Values.certificateManagement.duration | quote }}
+  renewBefore: {{ $root.Values.certificateManagement.renewBefore | quote }}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    name: {{ required "certificateManagement.issuerName required" $root.Values.certificateManagement.issuerName }}
+    kind: {{ $root.Values.certificateManagement.issuerKind }}
+    group: cert-manager.io
+  dnsNames:
+    - {{ $root.Release.Name }}-{{ $role }}
+    - {{ $root.Release.Name }}-{{ $role }}.{{ $root.Release.Namespace }}.svc
+  usages:
+    - digital signature
+    {{- if eq $role "api" }}
+    - client auth
+    {{- else }}
+    - server auth
+    {{- end }}
+{{- end }}
+{{- end }}

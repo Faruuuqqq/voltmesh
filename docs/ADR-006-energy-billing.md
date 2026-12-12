@@ -1,0 +1,3 @@
+# Durable energy targets and billing adjustments
+
+Energy targets specify total session Wh and deadline. Remaining energy derives from the validated session energy counter. The shadow energy policy calculates proposals and feasibility without dispatching physical profiles. Admin/Finance may correct finalized session discrepancies with a reason and an idempotency key. A session row lock serializes adjustments. Original billing rows remain unchanged. No external payment reconciliation is provided.

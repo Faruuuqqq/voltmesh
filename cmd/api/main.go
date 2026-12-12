@@ -1,71 +1,7 @@
 package main
 
-import (
-	"chargegrid/database"
-	"chargegrid/internal/config"
-	"chargegrid/internal/csms"
-	"chargegrid/internal/messaging"
-	"chargegrid/internal/storage"
-	"context"
-	"github.com/jackc/pgx/v5/pgxpool"
-	"log"
-	"net/http"
-	"os/signal"
-	"syscall"
-	"time"
-)
+import "chargegrid/internal/app"
 
 func main() {
-	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	defer cancel()
-	dsn := config.Env("DATABASE_URL", "postgres://localhost/chargegrid")
-	role := config.Env("PROCESS_ROLE", "all")
-	switch role {
-	case "all", "api", "gateway", "worker":
-	default:
-		log.Fatal("invalid PROCESS_ROLE")
-	}
-	if role == "all" || role == "api" {
-		if e := database.Migrate(dsn); e != nil {
-			log.Fatal(e)
-		}
-	}
-	db, e := pgxpool.New(ctx, dsn)
-	if e != nil {
-		log.Fatal(e)
-	}
-	defer db.Close()
-	if role == "all" || role == "api" {
-		if e = storage.Seed(ctx, db, config.Num("STATIONS", 100, 1, 10000), config.Secret("DEVICE_SECRET"), config.Secret("DEMO_PASSWORD"), config.Env("HISTORY", "true") == "true"); e != nil {
-			log.Fatal(e)
-		}
-	}
-	s := csms.New(db)
-	s.Role = role
-	s.Key = []byte(config.Secret("JWT_SECRET"))
-	s.SimKey = config.Secret("SIM_KEY")
-	s.SimURL = config.Env("SIM_URL", "http://127.0.0.1:8091")
-	s.WebDir = config.Env("WEB_DIR", "frontend/dist")
-	s.Demo = config.Env("DEMO_PASSWORD", "") == "ChargeGrid-Demo!"
-	s.Run(ctx)
-	if role == "all" || role == "worker" {
-		if e = messaging.Start(ctx, db, config.Env("KAFKA_BROKERS", "")); e != nil {
-			log.Fatal(e)
-		}
-	}
-	server := http.Server{Addr: config.Env("ADDRESS", "127.0.0.1:8080"), Handler: s.Router(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 90 * time.Second}
-	go func() { <-ctx.Done(); server.Close() }()
-	log.Println("VoltMesh •", role, server.Addr)
-	cert, key := config.Env("TLS_CERT_FILE", ""), config.Env("TLS_KEY_FILE", "")
-	if (cert == "") != (key == "") {
-		log.Fatal("TLS requires both certificate and key")
-	}
-	if cert != "" {
-		e = server.ListenAndServeTLS(cert, key)
-	} else {
-		e = server.ListenAndServe()
-	}
-	if e != http.ErrServerClosed {
-		log.Fatal(e)
-	}
+	app.Run("")
 }

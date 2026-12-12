@@ -1,0 +1,32 @@
+name: Kafka authenticated transport
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  secure-kafka:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      STATIONS: '20'
+      HISTORY: 'false'
+      COMPOSE_FILE: compose.yaml:compose.distributed.yaml:compose.kafka-security.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/kafka-tls-fixture.sh
+      - run: docker compose up -d db kafka
+      - name: Provision SCRAM fixture
+        run: |
+          for i in $(seq 1 40); do
+            if docker compose exec -T kafka /opt/kafka/bin/kafka-configs.sh --bootstrap-server localhost:9092 --alter --add-config 'SCRAM-SHA-512=[iterations=4096,password=fixture-only-scram-password]' --entity-type users --entity-name voltmesh-fixture; then
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
+      - run: docker compose up --build -d
+      - run: curl --retry 40 --retry-all-errors --retry-delay 3 --max-time 5 -fsS http://127.0.0.1:8080/healthz
+      - run: python3 tests/kafka_security.py
+      - if: failure()
+        run: docker compose logs --tail=100
+      - if: always()
+        run: docker compose down -v

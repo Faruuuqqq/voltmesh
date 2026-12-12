@@ -14,6 +14,9 @@ import (
 	"net/http"
 	"slices"
 	"time"
+ "go.opentelemetry.io/otel"
+ "go.opentelemetry.io/otel/attribute"
+ "go.opentelemetry.io/otel/codes"
 )
 
 func (s *Server) gateway(w http.ResponseWriter, r *http.Request) {
@@ -36,7 +39,7 @@ func (s *Server) gateway(w http.ResponseWriter, r *http.Request) {
 	defer c.CloseNow()
 	c.SetReadLimit(65536)
 	a := &peer{conn: c}
-	e = s.DB.QueryRow(ctx, "UPDATE stations SET generation=generation+1,online=false,gateway_owner=$2,lease_until=now()+interval '90 seconds' WHERE id=$1 RETURNING generation", id, s.Owner).Scan(&a.gen)
+	e = s.DB.QueryRow(ctx, "UPDATE stations SET generation=generation+1,online=false,gateway_owner=$2,lease_until=now()+interval '90 seconds' WHERE id=$1 AND credential=$3 RETURNING generation", id, s.Owner,auth.Digest(pw)).Scan(&a.gen)
 	if e != nil {
 		return
 	}
@@ -112,7 +115,10 @@ func (s *Server) gateway(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		t := time.Now()
-		out, err := s.ingest(ctx, id, a.gen, f)
+		eventCtx,span:=otel.Tracer("voltmesh.ocpp").Start(ctx,"ocpp.ingest")
+ span.SetAttributes(attribute.String("ocpp.action",f.Action))
+ out, err := s.ingest(eventCtx, id, a.gen, f)
+ if err!=nil{span.SetStatus(codes.Error,"ingest failed")};span.End()
 		s.Stats.received.Add(1)
 		s.Stats.duration.Add(time.Since(t).Nanoseconds())
 		if err != nil {
@@ -207,6 +213,7 @@ func (s *Server) ingest(ctx context.Context, id string, gen int64, f ocpp.Frame)
 	return out, tx.Commit(ctx)
 }
 func (s *Server) reply(ctx context.Context, id string, gen int64, f ocpp.Frame) error {
+ ctx,span:=otel.Tracer("voltmesh.ocpp").Start(ctx,"ocpp.reply");defer span.End()
 	tx, e := s.DB.Begin(ctx)
 	if e != nil {
 		return e
@@ -258,7 +265,7 @@ func (s *Server) reply(ctx context.Context, id string, gen int64, f ocpp.Frame) 
 			v := ocpp.Num(ocpp.First(ocpp.First(ocpp.Obj(p, "chargingProfile"), "chargingSchedule"), "chargingSchedulePeriod"), "limit")
 			watts = &v
 		}
-		_, e = tx.Exec(ctx, "UPDATE evses SET applied_w=$3 WHERE station=$1 AND evse=$2", id, ev, watts)
+		_, e = tx.Exec(ctx, "UPDATE evses SET applied_w=$3,applied_generation=$4 WHERE station=$1 AND evse=$2", id, ev, watts,gen)
 	}
 	if e != nil {
 		return e

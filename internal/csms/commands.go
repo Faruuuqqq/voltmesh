@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"log"
 	"time"
+ "go.opentelemetry.io/otel"
 )
 
 func queue(ctx context.Context, tx pgx.Tx, station string, ev int, action string, p M, rid *int) (string, error) {
@@ -49,6 +50,11 @@ func (s *Server) dispatchLoop(ctx context.Context) {
 			return
 		case <-t.C:
 			s.dispatch(ctx)
+ case parent:=<-s.dispatchWake:
+  wake,cancel:=context.WithTimeout(parent,5*time.Second)
+  wake,span:=otel.Tracer("voltmesh.gateway").Start(wake,"dispatch.wake")
+  s.dispatch(wake)
+  span.End();cancel()
 		}
 	}
 }

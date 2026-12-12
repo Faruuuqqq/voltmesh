@@ -1,0 +1,13 @@
+# Example only: supply your existing service endpoints and TLS secrets.
+config:
+  kafkaBrokers: kafka.kafka.svc.cluster.local:9092
+  redisURL: redis://redis.redis.svc.cluster.local:6379/0
+rpc:
+  enabled: true
+  mtls: true
+  apiSecret: voltmesh-api-rpc-tls
+  gatewaySecret: voltmesh-gateway-rpc-tls
+networkPolicy:
+  enabled: true
+ingress:
+  enabled: false

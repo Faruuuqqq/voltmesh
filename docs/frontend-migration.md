@@ -1,0 +1,3 @@
+# Shared console components
+
+All operational page panels now use the local shadcn-style Card primitive; interactive buttons across the console use the shared Button and inputs use Input. Tailwind utilities provide focus, disabled and shared variant styles. The legacy variant preserves existing page-specific classes and native sizing while removing repeated raw button markup. Table pagination, keyboard-operable table rows, dialog focus trapping and focus restoration are centralized in shared components. The existing bespoke CSS still controls navigation, chart layout, responsive layout and status colors; this is a component migration, not a full CSS rewrite. Build and browser smoke tests are required before release.

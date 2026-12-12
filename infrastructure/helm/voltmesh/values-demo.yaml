@@ -1,0 +1,7 @@
+config:
+  seedDemo: true
+  history: false
+  stations: 20
+  autoSimulation: false
+simulator:
+  enabled: true
