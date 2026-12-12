@@ -69,7 +69,7 @@ export function status(d: Device) {
 export function Brand() {
   return (
     <div className="brand">
-      <img src="/symbol.svg" />
+      <img src="/symbol.svg" alt="" />
       VoltMesh
     </div>
   )
@@ -138,7 +138,7 @@ export function Select({
   return (
     <div className="select">
       {icon}
-      <select value={value} onChange={(e) => set(e.target.value)}>
+      <select aria-label={icon ? undefined : "Choose filter"} value={value} onChange={(e) => set(e.target.value)}>
         {items.map((it) =>
           Array.isArray(it) ? (
             <option key={it[0]} value={it[0]}>
@@ -165,7 +165,7 @@ export function Filter({
   return (
     <label className="filter">
       <Search size={17} />
-      <Input value={q} placeholder={placeholder} onChange={(e) => set(e.target.value)} />
+      <Input aria-label={placeholder} value={q} placeholder={placeholder} onChange={(e) => set(e.target.value)} />
     </label>
   )
 }

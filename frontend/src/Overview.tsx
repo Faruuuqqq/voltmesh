@@ -287,6 +287,15 @@ export function KPIs({ devices, sites, live, site }: UI) {
     </div>
   )
 }
+function SiteCapacity({sites,site,go}:UI){
+ const rows=sites.filter(s=>!site||s.id===site).slice().sort((a,b)=>Number(b.watts||0)/Math.max(1,Number(b.capacity_w||0))-Number(a.watts||0)/Math.max(1,Number(a.capacity_w||0)))
+ return <Card className="panel capacity-panel"><header><div><h2>Site capacity</h2><p>Current power draw against configured limits</p></div><Button variant="legacy" size="native" className="link" onClick={()=>go('sites')}>All sites <ArrowRight/></Button></header>
+ <div className="capacity-list">{rows.length?rows.map(s=>{
+ const ratio=s.capacity_w>0?100*Number(s.watts||0)/s.capacity_w:0
+ const over=ratio>100
+ return <div className="capacity-row" key={s.id}><div className="capacity-name"><b>{s.name}</b><small>{s.city} · {s.connected}/{s.stations} online</small></div><div className="capacity-track"><div className={'capacity-fill '+(over?'capacity-over':ratio>=80?'capacity-near':'')} style={{width:Math.min(100,Math.max(0,ratio))+'%'}}/></div><div className="capacity-values"><b>{kw(s.watts||0)} / {kw(s.capacity_w||0)}</b><small>{num(ratio,1)}% used {over?' · Over limit':''}</small></div></div>
+ }):<p className="capacity-empty">No sites in this scope.</p>}</div></Card>
+}
 export function Overview(props: UI) {
   const { inc, live, go, site, open } = props
   const incidents = inc.filter((x) => x.status !== 'Resolved')
@@ -297,6 +306,7 @@ export function Overview(props: UI) {
         <Energy site={site} />
         <Distribution {...props} />
       </div>
+      <SiteCapacity {...props}/>
       <div className="split bottom">
         <Card className="panel">
           <header>
