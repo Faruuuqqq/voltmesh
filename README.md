@@ -8,7 +8,7 @@ VoltMesh is a Go-based Charging Station Management System (CSMS) and React opera
 
 [![Verify](https://github.com/Faruuuqqq/voltmesh/actions/workflows/verify.yml/badge.svg)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/verify.yml) [![Kubernetes](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kubernetes.yml/badge.svg)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kubernetes.yml)
 
-> V3–V7 portfolio baseline merged in PR #1. Simulation only: not OCPP-certified, not approved for physical charger control, and not a real payment system. Check CI for the exact commit under evaluation.
+> [VoltMesh v0.7.0](https://github.com/Faruuuqqq/voltmesh/releases/tag/v0.7.0) is the verified portfolio baseline merged in PR #1. Simulation only: not OCPP-certified, not approved for physical charger control, and not a real payment system. Check CI for the exact commit under evaluation.
 
 ## Architecture
 
@@ -46,6 +46,10 @@ PostgreSQL is the authoritative command queue and gateway lease store. gRPC wake
 | Frontend | React, TypeScript, TanStack Query, Recharts, Tailwind and shadcn-style primitives |
 | Infrastructure | Docker Compose, Helm, kind, Terraform for an existing cluster, OCI publish workflow |
 | Verification | Go race tests, E2E, Testcontainers, Toxiproxy, Kubernetes failover, benchmark artifacts |
+
+## Release
+
+The verified `v0.7.0` tag points to `3397adc`. [Release](https://github.com/Faruuuqqq/voltmesh/releases/tag/v0.7.0) and amd64 OCI image `ghcr.io/faruuuqqq/voltmesh:v0.7.0` were published by [release CI](https://github.com/Faruuuqqq/voltmesh/actions/runs/48962851836). Package anonymous-pull visibility is not verified. Use Compose to run the full stack; the image alone is not the complete application deployment.
 
 ## Quick start
 
