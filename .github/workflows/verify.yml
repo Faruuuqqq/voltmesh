@@ -75,3 +75,16 @@ jobs:
         run: docker compose -f compose.yaml -f compose.distributed.yaml -f compose.faults.yaml logs --tail=100
       - if: always()
         run: docker compose -f compose.yaml -f compose.distributed.yaml -f compose.faults.yaml down -v
+  testcontainers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tests/requirements-integration.txt
+      - run: python tests/testcontainers_integration.py
