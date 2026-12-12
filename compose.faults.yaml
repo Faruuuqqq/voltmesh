@@ -1,0 +1,9 @@
+# Local-only network fault injection for the internal RPC path.
+services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    ports:
+      - "127.0.0.1:8474:8474"
+  api:
+    environment:
+      DISPATCH_RPC_TARGETS: toxiproxy:19091,toxiproxy:19092
