@@ -6,12 +6,13 @@ import { cn } from '../../lib/utils'
 const buttonVariants = cva('inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:pointer-events-none disabled:opacity-50', {
   variants: {
     variant: {
+      legacy: '',
       default: 'primary bg-primary text-white',
       outline: 'border border-solid border-border bg-white text-foreground',
       ghost: 'border-0 bg-transparent text-foreground',
       destructive: 'border-0 bg-red-700 text-white',
     },
-    size: { default: 'h-9 px-3 text-sm', sm: 'h-8 px-2 text-xs', icon: 'h-9 w-9 p-0' },
+    size: { native: '', default: 'h-9 px-3 text-sm', sm: 'h-8 px-2 text-xs', icon: 'h-9 w-9 p-0' },
   },
   defaultVariants: { variant: 'outline', size: 'default' },
 })

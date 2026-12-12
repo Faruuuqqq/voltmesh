@@ -1,3 +1,4 @@
+import { Input } from './components/ui/input'
 import { useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
@@ -135,7 +136,7 @@ function Login({ done }: { done: (u: Row) => void }) {
           <p>Manage your charging network from one workspace.</p>
           <label>
             Email address
-            <input
+            <Input
               name="email"
               autoComplete="username"
               placeholder="you@company.com"
@@ -145,7 +146,7 @@ function Login({ done }: { done: (u: Row) => void }) {
           </label>
           <label>
             Password
-            <input
+            <Input
               name="password"
               type="password"
               placeholder="Enter your password"
@@ -154,19 +155,19 @@ function Login({ done }: { done: (u: Row) => void }) {
             />
           </label>
           {err && <div className="warn">{err}</div>}
-          <button className="primary" disabled={busy}>
+          <Button variant="legacy" size="native" className="primary" disabled={busy}>
             Sign in <ArrowRight />
-          </button>
+          </Button>
           {info?.demo && (
             <>
               <div className="divider">Local simulator</div>
-              <button
+              <Button variant="legacy" size="native"
                 type="button"
                 disabled={busy}
                 onClick={() => enter({ email: 'admin@chargegrid.local', password: 'ChargeGrid-Demo!' })}
               >
                 <FlaskConical /> Open demo workspace
-              </button>
+              </Button>
             </>
           )}
         </form>
@@ -332,26 +333,26 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
       </aside>
       <main>
         <div className="top">
-          <button aria-label="Menu" className="icon mobile" onClick={() => setNav(true)}>
+          <Button variant="legacy" size="native" aria-label="Menu" className="icon mobile" onClick={() => setNav(true)}>
             <Menu />
-          </button>
+          </Button>
           <Building2 className="office" />
           <b className="workspace">{user.org === 'NUSA' ? 'Nusantara EV' : user.org}</b>
           <ChevronRight className="chev" />
           <span className="crumb">{title || 'Station details'}</span>
           <div className="spacer" />
-          <button className="search" onClick={() => open('find')} aria-label="Search stations">
+          <Button variant="legacy" size="native" className="search" onClick={() => open('find')} aria-label="Search stations">
             <Search />
             <span>Search stations</span>
             <kbd>⌘ K</kbd>
-          </button>
+          </Button>
           {can('incidents') && (
-            <button aria-label="Incidents" className="icon bell" onClick={() => go('incidents')}>
+            <Button variant="legacy" size="native" aria-label="Incidents" className="icon bell" onClick={() => go('incidents')}>
               <Bell />
               {active > 0 && <i />}
-            </button>
+            </Button>
           )}
-          <button className="avatar" onClick={() => setProfile(!profile)}>
+          <Button variant="legacy" size="native" className="avatar" onClick={() => setProfile(!profile)}>
             <span>
               {user.name
                 .split(' ')
@@ -364,17 +365,17 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
               <small>{user.role}</small>
             </div>
             <ChevronDown />
-          </button>
+          </Button>
           {profile && (
             <div className="popup panel">
               <b>{user.email}</b>
               <p>
                 {user.role} · {user.site || 'All sites'}
               </p>
-              <button onClick={logout}>
+              <Button variant="legacy" size="native" onClick={logout}>
                 <LogOut />
                 Sign out
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -382,9 +383,9 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
           <div className="pagetitle">
             <div className="row">
               {page === 'station' && (
-                <button className="icon" onClick={() => go('stations')}>
+                <Button variant="legacy" size="native" className="icon" onClick={() => go('stations')}>
                   <ArrowLeft />
-                </button>
+                </Button>
               )}
               <h1>{page === 'overview' ? 'Network overview' : title || id}</h1>
               {page === 'overview' && (

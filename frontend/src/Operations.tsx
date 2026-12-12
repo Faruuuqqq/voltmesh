@@ -1,3 +1,4 @@
+import { Input } from './components/ui/input'
 import { useState } from 'react'
 import { Button } from './components/ui/button'
 import { Card } from './components/ui/card'
@@ -35,7 +36,7 @@ export function Sites(p: UI) {
       {sites
         .filter((s) => !site || s.id === site)
         .map((s) => (
-          <section className="panel site" key={s.id}>
+          <Card className="panel site" key={s.id}>
             <MapPin />
             <h2>{s.name}</h2>
             <p>
@@ -52,10 +53,10 @@ export function Sites(p: UI) {
               <span>{kw(s.watts)}</span>
               <b>{kw(s.capacity_w)} limit</b>
             </div>
-            <button onClick={() => go('stations/' + s.id)}>
+            <Button variant="legacy" size="native" onClick={() => go('stations/' + s.id)}>
               Explore stations <ArrowUpRight />
-            </button>
-          </section>
+            </Button>
+          </Card>
         ))}
     </div>
   )
@@ -71,7 +72,7 @@ export function Stations(p: UI) {
       [d.id, d.site_name, d.city, d.model, d.serial].join(' ').toLowerCase().includes(q.toLowerCase()),
   )
   return (
-    <section className="panel">
+    <Card className="panel">
       <header className="toolbar">
         <Filter q={q} set={search} placeholder="Search stations or sites" />
         <Select
@@ -108,7 +109,7 @@ export function Stations(p: UI) {
         ])}
         onRow={(i) => p.go('station/' + ds[i].id)}
       />
-    </section>
+    </Card>
   )
 }
 export function Station(p: UI & { id: string }) {
@@ -118,15 +119,15 @@ export function Station(p: UI & { id: string }) {
   const { data: hist = [] } = useData('stations/' + p.id + '/telemetry', p.user.role !== 'Driver')
   if (!d)
     return (
-      <button onClick={() => p.go('stations')}>
+      <Button variant="legacy" size="native" onClick={() => p.go('stations')}>
         <ArrowLeft /> Station explorer
-      </button>
+      </Button>
     )
   const command = (evse: number, action: string) =>
     p.act('stations/' + d.id + '/commands', { evse, action })
   return (
     <>
-      <section className="panel detail">
+      <Card className="panel detail">
         <div>
           <div className="row">
             <RadioTower />
@@ -141,13 +142,13 @@ export function Station(p: UI & { id: string }) {
         <div className="row">
         {p.user.role==='Admin' && <Button onClick={async()=>{if(!window.confirm('Rotate credential? The station must be reconfigured to reconnect.'))return;const result=await p.act('stations/'+d.id+'/rotate-credential',{});if(result?.credential)p.open('json',result)}}>Rotate credential</Button>}
         {allow && (
-          <button disabled={!d.online} onClick={() => command(1, 'Reset')}>
+          <Button variant="legacy" size="native" disabled={!d.online} onClick={() => command(1, 'Reset')}>
             <RotateCcw />
             Reset station
-          </button>
+          </Button>
         )}
         </div>
-      </section>
+      </Card>
       {!d.online && (
         <div className="warn">
           Offline · Samples are stale. Active transactions remain open until the station reconnects.
@@ -155,7 +156,7 @@ export function Station(p: UI & { id: string }) {
       )}
       <div className="units">
         {d.units.map((u) => (
-          <section className="panel unit" key={u.evse}>
+          <Card className="panel unit" key={u.evse}>
             <header>
               <h2>
                 EVSE {u.evse} · {u.kind}
@@ -179,7 +180,7 @@ export function Station(p: UI & { id: string }) {
             <div className="row actions">
               {allow && (
                 <>
-                  <button
+                  <Button variant="legacy" size="native"
                     disabled={!d.online || (!u.session && u.status !== 'Available')}
                     className={u.session ? 'danger' : 'primary'}
                     onClick={() =>
@@ -188,26 +189,26 @@ export function Station(p: UI & { id: string }) {
                   >
                     <Power />
                     {u.session ? 'Stop session' : 'Start session'}
-                  </button>
-                  <button disabled={!d.online} onClick={() => command(u.evse, 'GetCompositeSchedule')}>
+                  </Button>
+                  <Button variant="legacy" size="native" disabled={!d.online} onClick={() => command(u.evse, 'GetCompositeSchedule')}>
                     Schedule
-                  </button>
+                  </Button>
                   {u.applied_w !== null && (
-                    <button disabled={!d.online} onClick={() => command(u.evse, 'ClearChargingProfile')}>
+                    <Button variant="legacy" size="native" disabled={!d.online} onClick={() => command(u.evse, 'ClearChargingProfile')}>
                       Clear limit
-                    </button>
+                    </Button>
                   )}
                 </>
               )}
               {(allow || p.user.role === 'Driver') && u.status === 'Available' && (
-                <button onClick={() => p.book(d.id, u.evse)}>Reserve</button>
+                <Button variant="legacy" size="native" onClick={() => p.book(d.id, u.evse)}>Reserve</Button>
               )}
             </div>
-          </section>
+          </Card>
         ))}
       </div>
       {allow && (
-        <section className="panel">
+        <Card className="panel">
           <header>
             <h2>Remote commands</h2>
           </header>
@@ -224,10 +225,10 @@ export function Station(p: UI & { id: string }) {
             onRow={(i) => p.open('json', log[i])}
             empty="No commands for this station"
           />
-        </section>
+        </Card>
       )}
       {p.user.role !== 'Driver' && (
-        <section className="panel">
+        <Card className="panel">
           <header>
             <h2>Telemetry</h2>
           </header>
@@ -243,7 +244,7 @@ export function Station(p: UI & { id: string }) {
             ])}
             onRow={(i) => p.open('json', hist[i])}
           />
-        </section>
+        </Card>
       )}
     </>
   )
@@ -259,7 +260,7 @@ export function Sessions(p: UI & { billing?: boolean }) {
     (v.station + ' ' + v.id + ' ' + v.site_name).toLowerCase().includes(q.toLowerCase()),
   )
   return (
-    <section className="panel">
+    <Card className="panel">
       <header>
         <Filter q={q} set={set} placeholder="Station, site or transaction" />
         <Export name={bill ? 'bills' : 'sessions'} rows={rows} />
@@ -275,8 +276,8 @@ export function Sessions(p: UI & { billing?: boolean }) {
         <h2>Billing reconciliation · adjustment ledger</h2>
         {discrepancies.isError ? <p>Reconciliation unavailable.</p> : discrepancies.isLoading ? <p>Checking ledger…</p> :
           <><p>{discrepancies.data?.length || 0} discrepancies shown (max 500). Original bills remain unchanged. Corrections are separate ledger entries.</p>
-          <input placeholder="Correction reason (minimum 8 characters)" value={reason} onChange={e=>setReason(e.target.value)}/>
-          <Table cols={['Station','Transaction','Effective','Expected','Action']} rows={(discrepancies.data || []).map(v=>[v.station,v.id,money(v.effective_cost),money(v.expected_cost),['Admin','Finance'].includes(p.user.role)?<button disabled={reason.trim().length<8} onClick={async()=>{await p.act('billing-corrections',{station:v.station,id:v.id,reason});await discrepancies.refetch();await adjustments.refetch()}}>Record correction</button>:'Review'])}/>
+          <Input placeholder="Correction reason (minimum 8 characters)" value={reason} onChange={e=>setReason(e.target.value)}/>
+          <Table cols={['Station','Transaction','Effective','Expected','Action']} rows={(discrepancies.data || []).map(v=>[v.station,v.id,money(v.effective_cost),money(v.expected_cost),['Admin','Finance'].includes(p.user.role)?<Button variant="legacy" size="native" disabled={reason.trim().length<8} onClick={async()=>{await p.act('billing-corrections',{station:v.station,id:v.id,reason});await discrepancies.refetch();await adjustments.refetch()}}>Record correction</Button>:'Review'])}/>
           <h3>Adjustment history</h3><Table cols={['Station','Transaction','Delta','Reason','Actor']} rows={(adjustments.data||[]).map(v=>[v.station,v.id,money(v.delta),v.reason,v.actor])}/></>}
         </div>}
       <Table
@@ -299,7 +300,7 @@ export function Sessions(p: UI & { billing?: boolean }) {
           bill ? (v.cost == null ? 'Review' : money(v.cost)) : v.online ? kw(v.power_w) : 'Stale',
           <Badge v={v.status} />,
           p.user.role === 'Driver' ? (
-            <button
+            <Button variant="legacy" size="native"
               onClick={(e) => {
                 e.stopPropagation()
                 p.act('stations/' + v.station + '/commands', {
@@ -309,14 +310,14 @@ export function Sessions(p: UI & { billing?: boolean }) {
               }}
             >
               Stop
-            </button>
+            </Button>
           ) : (
             <ChevronRight />
           ),
         ])}
         onRow={(i) => (bill ? p.open('json', rows[i]) : p.go('station/' + rows[i].station))}
       />
-    </section>
+    </Card>
   )
 }
 export function Reservations(p: UI) {
@@ -326,12 +327,12 @@ export function Reservations(p: UI) {
     (v) => !day || new Date(Date.parse(v.starts) + 7 * 3600000).toISOString().startsWith(day),
   )
   return (
-    <section className="panel">
+    <Card className="panel">
       <header className="toolbar">
         <h2>Booking calendar</h2>
         <div className="row">
-          <input type="date" value={day} onChange={(e) => set(e.target.value)} />
-          <button onClick={() => set('')}>All dates</button>
+          <Input type="date" value={day} onChange={(e) => set(e.target.value)} />
+          <Button variant="legacy" size="native" onClick={() => set('')}>All dates</Button>
         </div>
       </header>
       <Table
@@ -345,7 +346,7 @@ export function Reservations(p: UI) {
           <Badge v={v.status} />,
           <div className="row">
             {v.status === 'Confirmed' && v.owner_email === p.user.email && (
-              <button
+              <Button variant="legacy" size="native"
                 className="primary"
                 onClick={() =>
                   p.act('stations/' + v.station + '/commands', {
@@ -356,16 +357,16 @@ export function Reservations(p: UI) {
                 }
               >
                 Start session
-              </button>
+              </Button>
             )}
             {['Scheduled', 'Confirmed'].includes(v.status) && (
-              <button onClick={() => p.act('reservations/' + v.id, {}, 'DELETE')}>Cancel</button>
+              <Button variant="legacy" size="native" onClick={() => p.act('reservations/' + v.id, {}, 'DELETE')}>Cancel</Button>
             )}
           </div>,
         ])}
         empty="No reservations for this period"
       />
-    </section>
+    </Card>
   )
 }
 function allocate(requests: number[], available: number) {
@@ -419,7 +420,7 @@ export function Smart(p: UI) {
   const total = plan.reduce((a, b) => a + b, 0)
   return (
     <>
-      <section className="panel block">
+      <Card className="panel block">
         <div className="row spread">
           <Select
             value={id}
@@ -432,20 +433,20 @@ export function Smart(p: UI) {
             }}
             items={p.sites.filter((v) => !p.site || v.id === p.site).map((v) => [v.id, v.name])}
           />
-          <button
+          <Button variant="legacy" size="native"
             className="primary"
             disabled={!units.length || !valid || strategy==='energy'}
             onClick={() => p.act('sites/' + id + '/charging-plan', { capacityW: capW, peakW, strategy, preferences })}
           >
             <Send /> Send profiles
-          </button>
+          </Button>
         </div>
         <p>
           Choose an allocation policy. All configured EVSEs, including idle ports, are included.
           Higher priority or earlier deadlines receive capacity first. Only accepted profiles change applied limits.
         </p>
         <div className="row">
-          <input
+          <Input
             type="range"
             min={1}
             max={Math.max(
@@ -456,7 +457,7 @@ export function Smart(p: UI) {
             value={cap}
             onChange={(e) => setCap(+e.target.value)}
           />
-          <input
+          <Input
             type="number"
             className="narrow"
             value={cap}
@@ -468,7 +469,7 @@ export function Smart(p: UI) {
         </div>
         <div className="row" style={{ flexWrap: 'wrap', marginTop: 12 }}>
           <Select value={strategy} set={setStrategy} items={[["fair", "Max-min fairness"], ["priority", "Priority first"], ["deadline", "Earliest deadline first"], ["energy", "Energy target (shadow)"]]} />
-          <label>Peak cap (kW, 0 = off) <input type="number" className="narrow" min={0} max={cap} value={peak} onChange={(e) => setPeak(+e.target.value)} /></label>
+          <label>Peak cap (kW, 0 = off) <Input type="number" className="narrow" min={0} max={cap} value={peak} onChange={(e) => setPeak(+e.target.value)} /></label>
         </div>
         {strategy !== 'fair' && <p>Set hints in the table. Equal ranks share capacity fairly. Lower ranks can receive zero; deadlines are scheduling hints, not energy guarantees.</p>}
         {!valid && <p>Enter a valid site limit and a peak cap no greater than the site limit.</p>}
@@ -486,25 +487,25 @@ export function Smart(p: UI) {
             <b>{kw((valid ? Math.min(capW, peakW || capW) : 0) - total)}</b>
           </div>
         </div>
-      </section>
+      </Card>
       {['Admin','Operator','Manager'].includes(p.user.role) && <Card className="panel block">
         <header><h2>Automatic charging · policy engine</h2></header>
         <p>Recalculates proposals every 10 seconds. Shadow mode never sends profiles. Simulator-only automatic dispatch requires explicit admin opt-in.</p>
         {policy.isError ? <p>Policy unavailable.</p> : <p>{policy.data?.enabled ? 'Enabled' : 'Disabled'} · Saved strategy: {policy.data?.strategy || 'fair'} · {policy.data?.dispatchState || 'Shadow'} · Last plan: {clock(policy.data?.plannedAt)}</p>}
         <div className="row">
-          {policy.data?.simulationEnabled && p.user.role==='Admin' && <label><input type="checkbox" checked={automatic} onChange={e=>setAutomatic(e.target.checked)}/> Enable simulator-only automatic dispatch</label>}
-          <button disabled={!id || !valid || peakW > (site?.capacity_w || 0)} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:true,strategy,peakW,preferences,autoDispatch:automatic && !!policy.data?.simulationEnabled});await policy.refetch()}}>Save and enable policy</button>
-          <button disabled={!policy.data?.enabled} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:false,strategy:'fair',peakW:0,preferences:[]});await policy.refetch()}}>Disable</button>
+          {policy.data?.simulationEnabled && p.user.role==='Admin' && <label><Input type="checkbox" checked={automatic} onChange={e=>setAutomatic(e.target.checked)}/> Enable simulator-only automatic dispatch</label>}
+          <Button variant="legacy" size="native" disabled={!id || !valid || peakW > (site?.capacity_w || 0)} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:true,strategy,peakW,preferences,autoDispatch:automatic && !!policy.data?.simulationEnabled});await policy.refetch()}}>Save and enable policy</Button>
+          <Button variant="legacy" size="native" disabled={!policy.data?.enabled} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:false,strategy:'fair',peakW:0,preferences:[]});await policy.refetch()}}>Disable</Button>
         </div>
         <Table cols={['Station','EVSE','Proposed power','On track']} rows={(policy.data?.plan || []).map((v:Row)=>[v.station,v.evse,kw(v.watts),v.onTrack==null?'—':v.onTrack?'Yes':'No'])}/>
         <h3>Session energy targets</h3>
         <select value={targetSession} onChange={e=>setTargetSession(e.target.value)}><option value="">Select active session</option>{p.live.filter(v=>v.site===id&&!v.ended&&['Charging','Suspended'].includes(v.status)).map(v=><option key={v.station+'/'+v.id} value={JSON.stringify([v.station,v.id])}>{v.station} · {v.id}</option>)}</select>
-        <label>Target total kWh <input type="number" min={0.001} value={targetKWh} onChange={e=>setTargetKWh(+e.target.value)}/></label>
-        <label>Deadline <input type="datetime-local" value={targetDeadline} onChange={e=>setTargetDeadline(e.target.value)}/></label>
+        <label>Target total kWh <Input type="number" min={0.001} value={targetKWh} onChange={e=>setTargetKWh(+e.target.value)}/></label>
+        <label>Deadline <Input type="datetime-local" value={targetDeadline} onChange={e=>setTargetDeadline(e.target.value)}/></label>
         <Button variant="default" disabled={!targetSession||!targetDeadline||targetKWh<=0} onClick={async()=>{const [station,session]=JSON.parse(targetSession);await p.act('energy-targets',{station,id:session,targetWh:Math.round(targetKWh*1000),deadline:new Date(targetDeadline).toISOString()});await targets.refetch()}}>Save energy target</Button>
         <Table cols={['Station','Transaction','Remaining kWh','Deadline']} rows={(targets.data||[]).map(v=>[v.station,v.id,num(v.remaining_wh/1000,3),clock(v.deadline)])}/>
       </Card>}
-      <section className="panel">
+      <Card className="panel">
         <header>
           <h2>Power allocation</h2>
           <span>{units.length} EVSEs</span>
@@ -515,8 +516,8 @@ export function Smart(p: UI) {
             <b>{v.station}</b>,
             v.evse,
             kw(v.max_w),
-            ...(strategy === 'priority' ? [<input aria-label={`Priority ${hintKey(v)}`} type="number" className="narrow" min={0} max={100} value={preference(v).priority || 0} onChange={(e) => setHints((old) => ({ ...old, [hintKey(v)]: { ...old[hintKey(v)], priority: Math.max(0, Math.min(100, Math.round(+e.target.value))) } }))} />]
-              : strategy === 'deadline' ? [<input aria-label={`Deadline ${hintKey(v)}`} type="datetime-local" value={preference(v).deadline || ''} onChange={(e) => setHints((old) => ({ ...old, [hintKey(v)]: { ...old[hintKey(v)], deadline: e.target.value } }))} />] : []),
+            ...(strategy === 'priority' ? [<Input aria-label={`Priority ${hintKey(v)}`} type="number" className="narrow" min={0} max={100} value={preference(v).priority || 0} onChange={(e) => setHints((old) => ({ ...old, [hintKey(v)]: { ...old[hintKey(v)], priority: Math.max(0, Math.min(100, Math.round(+e.target.value))) } }))} />]
+              : strategy === 'deadline' ? [<Input aria-label={`Deadline ${hintKey(v)}`} type="datetime-local" value={preference(v).deadline || ''} onChange={(e) => setHints((old) => ({ ...old, [hintKey(v)]: { ...old[hintKey(v)], deadline: e.target.value } }))} />] : []),
             <b>{kw(plan[i])}</b>,
             v.applied_w == null ? 'Default' : kw(v.applied_w),
             <Badge
@@ -525,7 +526,7 @@ export function Smart(p: UI) {
             v.online ? kw(v.power_w) : 'Stale',
           ])}
         />
-      </section>
+      </Card>
     </>
   )
 }
@@ -534,7 +535,7 @@ export function Analytics(p: UI) {
     <>
       <KPIs {...p} />
       <Energy analytics site={p.site} />
-      <section className="panel">
+      <Card className="panel">
         <header>
           <h2>Site utilization</h2>
         </header>
@@ -551,7 +552,7 @@ export function Analytics(p: UI) {
               num((100 * s.watts) / s.capacity_w, 1) + '%',
             ])}
         />
-      </section>
+      </Card>
     </>
   )
 }

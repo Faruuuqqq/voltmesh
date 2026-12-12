@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import { Input } from './components/ui/input'
+import React, { useEffect, useState, useRef } from 'react'
 import { Button } from './components/ui/button'
 import { useQuery, QueryClient } from '@tanstack/react-query'
 import { X, ChevronRight, ChevronLeft, CloudOff, Download, Search, ChevronDown } from 'lucide-react'
@@ -90,21 +91,33 @@ export function Modal({
   children: React.ReactNode
   close: () => void
 }) {
+  const dialog=useRef<HTMLElement>(null)
+  const closeRef=useRef(close)
+  closeRef.current=close
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
+    const previous=document.activeElement as HTMLElement|null
+    const node=dialog.current
+    const focusables=()=>Array.from(node?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]')||[]).filter(el=>el.getClientRects().length>0)
+    ;(focusables()[0]||node)?.focus()
+    const key=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){e.preventDefault();closeRef.current();return}
+      if(e.key!=='Tab')return
+      const elements=focusables(),first=elements[0],last=elements[elements.length-1]
+      if(!first){e.preventDefault();node?.focus();return}
+      if(e.shiftKey&&(document.activeElement===first||!node?.contains(document.activeElement))){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&(document.activeElement===last||!node?.contains(document.activeElement))){e.preventDefault();first.focus()}
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [close])
+    window.addEventListener('keydown',key)
+    return ()=>{window.removeEventListener('keydown',key);previous?.focus()}
+  },[])
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <section role="dialog" aria-modal="true" aria-label={title} className="modal">
+      <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="modal">
         <header>
           <h2>{title}</h2>
-          <button className="icon" onClick={close} aria-label="Close">
+          <Button variant="legacy" size="native" className="icon" onClick={close} aria-label="Close">
             <X />
-          </button>
+          </Button>
         </header>
         {children}
       </section>
@@ -152,7 +165,7 @@ export function Filter({
   return (
     <label className="filter">
       <Search size={17} />
-      <input value={q} placeholder={placeholder} onChange={(e) => set(e.target.value)} />
+      <Input value={q} placeholder={placeholder} onChange={(e) => set(e.target.value)} />
     </label>
   )
 }
@@ -184,7 +197,7 @@ export function Table({
           </thead>
           <tbody>
             {rows.slice(start, start + size).map((r, i) => (
-              <tr key={i} className={onRow ? 'click' : ''} onClick={() => onRow?.(start + i)}>
+              <tr key={i} className={onRow ? 'click' : ''} tabIndex={onRow ? 0 : undefined} onKeyDown={e=>{if(onRow&&e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();onRow(start+i)}}} onClick={() => onRow?.(start + i)}>
                 {r.map((v, j) => (
                   <td key={j}>{v}</td>
                 ))}
@@ -233,9 +246,9 @@ export function Export({ name, rows }: { name: string; rows: Row[] }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   }
   return (
-    <button disabled={!rows.length} onClick={download}>
+    <Button variant="legacy" size="native" disabled={!rows.length} onClick={download}>
       <Download /> Export
-    </button>
+    </Button>
   )
 }
 export type UI = {
