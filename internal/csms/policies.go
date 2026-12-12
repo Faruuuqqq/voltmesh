@@ -26,6 +26,8 @@ type shadowAllocation struct {
  Station string `json:"station"`
  EVSE int `json:"evse"`
  Watts int `json:"watts"`
+ RequiredWatts int64 `json:"requiredWatts,omitempty"`
+ OnTrack *bool `json:"onTrack,omitempty"`
 }
 func (s *Server) chargingPolicy(w http.ResponseWriter,r *http.Request,u auth.User) {
  id:=chi.URLParam(r,"id")
@@ -43,7 +45,7 @@ func (s *Server) chargingPolicy(w http.ResponseWriter,r *http.Request,u auth.Use
   send(w,200,body);return
  }
  var p policyInput
- if json.NewDecoder(r.Body).Decode(&p)!=nil || !slices.Contains([]string{"fair","priority","deadline"},p.Strategy) || p.PeakW<0 || len(p.Preferences)>10000 {fail(w,400,"Invalid charging policy");return}
+ if json.NewDecoder(r.Body).Decode(&p)!=nil || !slices.Contains([]string{"fair","priority","deadline","energy"},p.Strategy) || p.PeakW<0 || len(p.Preferences)>10000 {fail(w,400,"Invalid charging policy");return}
  tx,err:=s.DB.Begin(ctx);if err!=nil {fail(w,503,"Database unavailable");return}
  defer tx.Rollback(ctx)
  var capacity int
@@ -106,22 +108,30 @@ func (s *Server) recalculatePolicy(ctx context.Context,id string) error {
  if err=json.Unmarshal(raw,&prefs);err!=nil{return err}
  hints:=map[string]chargingPreference{}
  for _,p:=range prefs{hints[fmt.Sprintf("%s/%d",p.Station,p.EVSE)]=p}
- rows,err:=tx.Query(ctx,`SELECT e.station,e.evse,e.max_w FROM evses e JOIN stations t ON t.id=e.station
- WHERE t.site=$1 AND t.online AND t.lease_until>now() AND EXISTS(SELECT 1 FROM sessions x
- WHERE x.station=e.station AND x.evse=e.evse AND x.ended IS NULL AND x.status IN ('Charging','Started','Suspended'))
+ rows,err:=tx.Query(ctx,`SELECT e.station,e.evse,e.max_w,CASE WHEN g.target_wh IS NOT NULL THEN greatest(g.target_wh-x.energy_wh,0) END,g.deadline FROM evses e JOIN stations t ON t.id=e.station
+ JOIN LATERAL(SELECT id,energy_wh FROM sessions x WHERE x.station=e.station AND x.evse=e.evse AND x.ended IS NULL AND x.status IN ('Charging','Started','Suspended') ORDER BY started DESC NULLS LAST,id LIMIT 1)x ON true
+ LEFT JOIN energy_targets g ON g.station=e.station AND g.id=x.id
+ WHERE t.site=$1 AND t.online AND t.lease_until>now()
  ORDER BY e.station,e.evse`,id)
  if err!=nil{return err}
  plan:=[]shadowAllocation{}
  req:=[]smartcharging.Request{}
+ energyReq:=[]smartcharging.EnergyRequest{}
  for rows.Next(){
-  var a shadowAllocation;var demand int
-  if err=rows.Scan(&a.Station,&a.EVSE,&demand);err!=nil{rows.Close();return err}
+  var a shadowAllocation;var demand int;var remaining *int64;var deadline *time.Time
+  if err=rows.Scan(&a.Station,&a.EVSE,&demand,&remaining,&deadline);err!=nil{rows.Close();return err}
   p:=hints[fmt.Sprintf("%s/%d",a.Station,a.EVSE)]
   plan=append(plan,a);req=append(req,smartcharging.Request{Demand:demand,Priority:p.Priority,Deadline:p.Deadline})
+ er:=smartcharging.EnergyRequest{Demand:demand,RemainingWh:remaining};if deadline!=nil{er.Deadline=*deadline};energyReq=append(energyReq,er)
  }
  rows.Close();if err=rows.Err();err!=nil{return err}
- watts,err:=smartcharging.Plan(cap,peak,strategy,req);if err!=nil{return err}
+ if strategy=="energy"{
+ alloc,e:=smartcharging.PlanEnergy(time.Now(),cap,peak,energyReq);if e!=nil{return e}
+ for i,a:=range alloc{plan[i].Watts=a.Watts;plan[i].RequiredWatts=a.RequiredWatts;on:=a.OnTrack;plan[i].OnTrack=&on}
+ }else{
+ watts,e:=smartcharging.Plan(cap,peak,strategy,req);if e!=nil{return e}
  for i,w:=range watts{plan[i].Watts=w}
+ }
  data,err:=json.Marshal(plan);if err!=nil{return err}
  _,err=tx.Exec(ctx,"UPDATE charging_policies SET shadow_plan=$2,planned_at=now() WHERE site=$1",id,data)
  if err!=nil{return err}

@@ -33,7 +33,7 @@ func TestShadowPolicyIntegration(t *testing.T) {
   t.Helper();token,e:=who.Sign(s.Key);must(e)
   raw,e:=json.Marshal(p);must(e)
   req:=httptest.NewRequest(method,"/api/v1/"+path,bytes.NewReader(raw))
-  req.Header.Set("Authorization","Bearer "+token);req.Header.Set("Content-Type","application/json")
+  req.Header.Set("Authorization","Bearer "+token);req.Header.Set("Content-Type","application/json");req.Header.Set("Idempotency-Key","policy-test")
   rec:=httptest.NewRecorder();s.Router().ServeHTTP(rec,req)
   if rec.Code!=want{t.Fatalf("%s: %d want %d: %s",path,rec.Code,want,rec.Body.String())}
   return rec.Body.Bytes()
@@ -54,6 +54,10 @@ func TestShadowPolicyIntegration(t *testing.T) {
  check([]int{4000,4000})
  exec("UPDATE sessions SET status='Ended',ended=now() WHERE station=$1 AND id='two'",station)
  check([]int{7000})
+ call("POST","energy-targets",admin,targetInput{sessionRef:sessionRef{Station:station,ID:"one"},TargetWh:3000,Deadline:time.Now().Add(time.Hour)},200)
+ p.Strategy="energy";call("POST",path,admin,p,200);must(s.recalculatePolicy(ctx,id))
+ var energyPlan struct{Plan []shadowAllocation};must(json.Unmarshal(call("GET",path,admin,nil,200),&energyPlan))
+ if len(energyPlan.Plan)!=1 || energyPlan.Plan[0].Watts<3000 || energyPlan.Plan[0].Watts>3100{t.Fatalf("energy plan: %+v",energyPlan)}
  var count int
  must(db.QueryRow(ctx,"SELECT count(*) FROM commands WHERE station=$1",station).Scan(&count))
  if count!=0{t.Fatal("shadow scheduler queued hardware commands")}
@@ -62,6 +66,12 @@ func TestShadowPolicyIntegration(t *testing.T) {
  if len(rows)!=1 || rows[0]["id"]!="two"{t.Fatalf("billing discrepancy missing: %+v",rows)}
  must(json.Unmarshal(call("GET","billing-discrepancies",other,nil,200),&rows))
  if len(rows)!=0{t.Fatal("cross-tenant discrepancy leak")}
+ correction:=M{"station":station,"id":"two","reason":"Verified final meter"}
+ call("POST","billing-corrections",other,correction,404)
+ call("POST","billing-corrections",admin,correction,200)
+ call("POST","billing-corrections",admin,correction,200)
+ must(db.QueryRow(ctx,"SELECT count(*) FROM billing_adjustments WHERE station=$1",station).Scan(&count));if count!=1{t.Fatal("duplicate billing adjustment")}
+ must(json.Unmarshal(call("GET","billing-discrepancies",admin,nil,200),&rows));if len(rows)!=0{t.Fatal("discrepancy not resolved")}
  p.Enabled=false
  call("POST",path,admin,p,200)
  must(s.recalculatePolicy(ctx,id))
