@@ -1,0 +1,33 @@
+name: Kubernetes verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - uses: helm/kind-action@v1.12.0
+        with:
+          cluster_name: voltmesh-ci
+      - run: helm lint infrastructure/helm/voltmesh
+      - run: helm template voltmesh infrastructure/helm/voltmesh --set gateway.autoscaling.enabled=true --set networkPolicy.enabled=true > /tmp/voltmesh-manifests.yaml
+      - run: kubectl apply --dry-run=server -f /tmp/voltmesh-manifests.yaml
+      - run: docker build -t voltmesh:dev .
+      - run: kind load docker-image voltmesh:dev --name voltmesh-ci
+      - run: bash scripts/k8s-demo.sh
+      - name: Verify fleet and gateway failover
+        run: |
+          kubectl -n voltmesh-demo port-forward service/voltmesh-api 8080:8080 >/tmp/voltmesh-forward.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          curl --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 -fsS http://127.0.0.1:8080/healthz
+          python3 tests/kubernetes_smoke.py
+      - if: failure()
+        run: |
+          kubectl -n voltmesh-demo get pods -o wide
+          kubectl -n voltmesh-demo get events --sort-by=.lastTimestamp
+          kubectl -n voltmesh-demo logs -l app.kubernetes.io/instance=voltmesh --all-containers --prefix --tail=100 --max-log-requests=10 || true
