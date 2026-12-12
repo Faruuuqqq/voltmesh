@@ -1,0 +1,8 @@
+# Simulation lab only. Never enable for hardware-connected stations.
+services:
+  api:
+    environment:
+      AUTO_CHARGING_SIMULATION: "true"
+  worker:
+    environment:
+      AUTO_CHARGING_SIMULATION: "true"

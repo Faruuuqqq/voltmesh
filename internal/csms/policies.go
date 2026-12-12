@@ -18,6 +18,7 @@ import (
 
 type policyInput struct {
  Enabled bool `json:"enabled"`
+ AutoDispatch bool `json:"autoDispatch"`
  Strategy string `json:"strategy"`
  PeakW int `json:"peakW"`
  Preferences []chargingPreference `json:"preferences"`
@@ -37,21 +38,25 @@ func (s *Server) chargingPolicy(w http.ResponseWriter,r *http.Request,u auth.Use
  if r.Method==http.MethodGet {
   var body json.RawMessage
   err:=s.DB.QueryRow(ctx,`SELECT json_build_object('site',l.id,'enabled',coalesce(p.enabled,false),
-   'strategy',coalesce(p.strategy,'fair'),'peakW',coalesce(p.peak_w,0),'preferences',coalesce(p.preferences,'[]'::jsonb),
+   'autoDispatch',coalesce(p.auto_dispatch,false),'dispatchState',coalesce(p.dispatch_state,'Shadow'),'simulationEnabled',$3,'strategy',coalesce(p.strategy,'fair'),'peakW',coalesce(p.peak_w,0),'preferences',coalesce(p.preferences,'[]'::jsonb),
    'plan',p.shadow_plan,'plannedAt',p.planned_at) FROM sites l LEFT JOIN charging_policies p ON p.site=l.id
-   WHERE l.id=$1 AND l.org=$2`,id,u.Org).Scan(&body)
+   WHERE l.id=$1 AND l.org=$2`,id,u.Org,s.AutoSimulation).Scan(&body)
   if errors.Is(err,pgx.ErrNoRows) {fail(w,404,"Site not found");return}
   if err!=nil {fail(w,503,"Policy unavailable");return}
   send(w,200,body);return
  }
  var p policyInput
  if json.NewDecoder(r.Body).Decode(&p)!=nil || !slices.Contains([]string{"fair","priority","deadline","energy"},p.Strategy) || p.PeakW<0 || len(p.Preferences)>10000 {fail(w,400,"Invalid charging policy");return}
+ if p.AutoDispatch && (!s.AutoSimulation || !allowed(u)){deny(w);return}
  tx,err:=s.DB.Begin(ctx);if err!=nil {fail(w,503,"Database unavailable");return}
  defer tx.Rollback(ctx)
  var capacity int
  err=tx.QueryRow(ctx,"SELECT capacity_w FROM sites WHERE id=$1 AND org=$2 FOR UPDATE",id,u.Org).Scan(&capacity)
  if errors.Is(err,pgx.ErrNoRows) {fail(w,404,"Site not found");return}
  if err!=nil {fail(w,503,"Policy unavailable");return}
+ var pending bool
+ if err=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM commands c JOIN stations t ON t.id=c.station WHERE t.site=$1 AND c.auto_profile AND c.status IN (\'Queued\',\'Sent\'))`,id).Scan(&pending);err!=nil{fail(w,503,"Policy unavailable");return}
+ if pending{fail(w,409,"Wait for outstanding automatic profiles to settle");return}
  if p.PeakW>capacity {fail(w,400,"Peak exceeds configured site capacity");return}
  seen:=map[string]bool{}
  for _,v:=range p.Preferences {
@@ -65,14 +70,14 @@ func (s *Server) chargingPolicy(w http.ResponseWriter,r *http.Request,u auth.Use
  if p.Preferences==nil {p.Preferences=[]chargingPreference{}}
  raw,err:=json.Marshal(p.Preferences)
  if err==nil {
-  _,err=tx.Exec(ctx,`INSERT INTO charging_policies(site,enabled,strategy,peak_w,preferences)
-   VALUES($1,$2,$3,$4,$5) ON CONFLICT(site) DO UPDATE SET enabled=excluded.enabled,strategy=excluded.strategy,
-   peak_w=excluded.peak_w,preferences=excluded.preferences,updated=now(),shadow_plan=NULL,planned_at=NULL`,id,p.Enabled,p.Strategy,p.PeakW,raw)
+  _,err=tx.Exec(ctx,`INSERT INTO charging_policies(site,enabled,strategy,peak_w,preferences,auto_dispatch)
+   VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(site) DO UPDATE SET enabled=excluded.enabled,strategy=excluded.strategy,
+   peak_w=excluded.peak_w,preferences=excluded.preferences,updated=now(),shadow_plan=NULL,planned_at=NULL,auto_dispatch=excluded.auto_dispatch,dispatch_state='Shadow'`,id,p.Enabled,p.Strategy,p.PeakW,raw,p.AutoDispatch)
  }
  if err==nil {err=audit(ctx,tx,u,id,"Charging policy (shadow)",id)}
  if err==nil {err=tx.Commit(ctx)}
  if err!=nil {log.Println("save policy",err);fail(w,503,"Could not save policy");return}
- send(w,200,M{"status":"Saved","mode":"shadow","enabled":p.Enabled})
+ send(w,200,M{"status":"Saved","mode":map[bool]string{true:"simulation",false:"shadow"}[p.AutoDispatch],"enabled":p.Enabled})
 }
 
 // Recalculate only proposed limits. Neither this worker nor the policy API queues
@@ -100,9 +105,12 @@ func (s *Server) recalculatePolicy(ctx context.Context,id string) error {
  var cap,peak int
  var strategy string
  var raw []byte
+ var auto bool
+ var updated time.Time
+ if err=tx.QueryRow(ctx,"SELECT capacity_w FROM sites WHERE id=$1 FOR UPDATE SKIP LOCKED",id).Scan(&cap);errors.Is(err,pgx.ErrNoRows){return nil}else if err!=nil{return err}
  // Lock the policy so concurrent scheduler replicas and edits cannot publish stale plans.
- err=tx.QueryRow(ctx,`SELECT l.capacity_w,p.peak_w,p.strategy,p.preferences FROM charging_policies p
- JOIN sites l ON l.id=p.site WHERE p.site=$1 AND p.enabled FOR UPDATE OF p SKIP LOCKED`,id).Scan(&cap,&peak,&strategy,&raw)
+ err=tx.QueryRow(ctx,`SELECT l.capacity_w,p.peak_w,p.strategy,p.preferences,p.auto_dispatch,p.updated FROM charging_policies p
+ JOIN sites l ON l.id=p.site WHERE p.site=$1 AND p.enabled FOR UPDATE OF p SKIP LOCKED`,id).Scan(&cap,&peak,&strategy,&raw,&auto,&updated)
  if errors.Is(err,pgx.ErrNoRows){return nil};if err!=nil{return err}
  var prefs []chargingPreference
  if err=json.Unmarshal(raw,&prefs);err!=nil{return err}
@@ -135,5 +143,8 @@ func (s *Server) recalculatePolicy(ctx context.Context,id string) error {
  data,err:=json.Marshal(plan);if err!=nil{return err}
  _,err=tx.Exec(ctx,"UPDATE charging_policies SET shadow_plan=$2,planned_at=now() WHERE site=$1",id,data)
  if err!=nil{return err}
+ if auto && s.AutoSimulation{
+  if err=s.applySimulationPlan(ctx,tx,id,cap,peak,plan,updated);err!=nil{return err}
+ }
  return tx.Commit(ctx)
 }

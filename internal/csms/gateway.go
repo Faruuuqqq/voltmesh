@@ -265,7 +265,7 @@ func (s *Server) reply(ctx context.Context, id string, gen int64, f ocpp.Frame) 
 			v := ocpp.Num(ocpp.First(ocpp.First(ocpp.Obj(p, "chargingProfile"), "chargingSchedule"), "chargingSchedulePeriod"), "limit")
 			watts = &v
 		}
-		_, e = tx.Exec(ctx, "UPDATE evses SET applied_w=$3 WHERE station=$1 AND evse=$2", id, ev, watts)
+		_, e = tx.Exec(ctx, "UPDATE evses SET applied_w=$3,applied_generation=$4 WHERE station=$1 AND evse=$2", id, ev, watts,gen)
 	}
 	if e != nil {
 		return e

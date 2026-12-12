@@ -29,6 +29,7 @@ type Server struct {
 	Limiter *coordination.Limiter
 	RedisFallback atomic.Int64
  RequireSessions bool
+ AutoSimulation bool
  RPCFailures atomic.Int64
  RPCSuccess atomic.Int64
  RPCWakes atomic.Int64

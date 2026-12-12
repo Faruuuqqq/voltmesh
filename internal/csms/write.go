@@ -133,6 +133,12 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
 		}
 		if kind == "stations" {
 			a.Station = id
+   if a.Action=="ClearChargingProfile" || a.Action=="Reset"{
+    var lockedSite string
+    if tx.QueryRow(ctx,`SELECT l.id FROM stations t JOIN sites l ON l.id=t.site WHERE t.id=$1 AND l.org=$2 AND ($3=\'\' OR l.id=$3) FOR UPDATE OF l`,id,u.Org,u.Site).Scan(&lockedSite)!=nil{deny(w);return}
+    var automatic bool
+    if tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM charging_policies WHERE site=$1 AND enabled AND auto_dispatch) OR EXISTS(SELECT 1 FROM commands c JOIN stations t ON t.id=c.station WHERE t.site=$1 AND c.auto_profile AND c.status IN (\'Queued\',\'Sent\'))`,lockedSite).Scan(&automatic)!=nil || automatic{fail(w,409,"Automatic profiles must be disabled and settled first");return}
+   }
 		}
 		target = fmt.Sprintf("%s · EVSE %d", a.Station, a.EVSE)
 		var online bool
@@ -288,7 +294,11 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, u auth.User) {
 			deny(w)
 			return
 		}
-		rows, err := tx.Query(ctx, `SELECT v.station,v.evse,v.max_w FROM evses v JOIN stations t ON t.id=v.station WHERE t.site=$1 ORDER BY v.station,v.evse FOR UPDATE OF v`, id)
+		if !a.PreviewOnly {
+ var automatic bool
+ if tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM charging_policies WHERE site=$1 AND enabled AND auto_dispatch) OR EXISTS(SELECT 1 FROM commands c JOIN stations t ON t.id=c.station WHERE t.site=$1 AND c.auto_profile AND c.status IN (\'Queued\',\'Sent\'))`,site).Scan(&automatic)!=nil||automatic{fail(w,409,"Automatic profiles must be disabled and settled first");return}
+ }
+ rows, err := tx.Query(ctx, `SELECT v.station,v.evse,v.max_w FROM evses v JOIN stations t ON t.id=v.station WHERE t.site=$1 ORDER BY v.station,v.evse FOR UPDATE OF v`, id)
 		if err != nil {
 			dbErr(err)
 			return
