@@ -14,8 +14,9 @@
 - [ ] Provision actual cloud dependencies only when account, region and budget are approved.
 - [x] Merge PR #1, publish v0.7.0 and amd64 OCI image/SBOM (release run 48962851836).
 - [x] Publish release notes with exact verified commit and limitations.
-- [ ] Review 30-minute and 2-hour soak workflow 48962851900.
-- [ ] Verify follow-up PR #2 bounded reads and certificate reissuance tests.
+- [x] Both nominal 30-minute and two-hour soak jobs passed (48962851900); log-derived metrics checked, full sample artifacts remain available.
+- [x] Certificate reissuance in kind passed (48963076517).
+- [ ] Bounded read benchmark retry and console browser checks on follow-up PR #2.
 
 ## Release notes candidate
 
