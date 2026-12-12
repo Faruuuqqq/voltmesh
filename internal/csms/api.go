@@ -32,7 +32,7 @@ func (s *Server) protect(fn endpoint) http.HandlerFunc {
 			fail(w, 401, "Sign in again")
 			return
 		}
-		if r.Method != "GET" && !s.allow("u"+u.Email, 3000) {
+		if r.Method != "GET" && !s.allowAPI(r.Context(),"u:"+u.Org+":"+u.Email, 3000) {
 			fail(w, 429, "Too many actions")
 			return
 		}
@@ -98,7 +98,7 @@ func (s *Server) Router() http.Handler {
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var p struct{ Email, Password string }
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if json.NewDecoder(r.Body).Decode(&p) != nil || !s.allow("login"+ip, 30) {
+	if json.NewDecoder(r.Body).Decode(&p) != nil || !s.allowAPI(r.Context(),"login:"+ip, 30) {
 		fail(w, 429, "Please try again later")
 		return
 	}

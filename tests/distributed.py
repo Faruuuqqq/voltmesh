@@ -29,6 +29,18 @@ def kafka_recovery(station):
     print('Kafka relay/projector recovered committed outbox event', flush=True)
 
 
+def redis_recovery():
+    # Successful authenticated writes use the shared limiter.
+    before = run('exec', '-T', 'redis', 'redis-cli', 'DBSIZE')
+    assert int(before) > 0, 'Redis was not used'
+    run('stop', 'redis')
+    try:
+        e2e.login('admin')
+    finally:
+        run('start', 'redis')
+    print('API remains available during Redis outage', flush=True)
+
+
 def fleet():
     raw = run('exec', '-T', 'db', 'psql', '-U', 'cg', '-d', 'chargegrid', '-At', '-F', ',', '-c',
               'SELECT count(*) FILTER (WHERE online), count(DISTINCT gateway_owner) FILTER (WHERE online) FROM stations')
@@ -50,6 +62,7 @@ def main():
         e2e.wait(lambda: e2e.api('commands/' + result['id'])['status'] == 'Accepted', 25)
         print('Remote command accepted after failover', flush=True)
         kafka_recovery(station)
+        redis_recovery()
     finally:
         run('start', 'gateway-a')
     print('PASS: distributed failover smoke test')

@@ -12,10 +12,20 @@ x-process: &process
     KAFKA_BROKERS: kafka:9092
     PROCESS_ROLE: gateway
 services:
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
   api:
     command: ["/app/control-api"]
     environment:
       PROCESS_ROLE: api
+      REDIS_URL: redis://redis:6379/0
     healthcheck:
       test: ['CMD','bash','-ec','exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /healthz HTTP/1.0\r\n\r\n" >&3; read -r line <&3; [[ "$$line" == *" 200 "* ]]']
       interval: 5s

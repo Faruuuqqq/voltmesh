@@ -2,6 +2,7 @@ package csms
 
 import (
 	"chargegrid/internal/auth"
+	"chargegrid/internal/coordination"
 	"chargegrid/internal/ocpp"
 	"chargegrid/internal/storage/sqlc"
 	"context"
@@ -24,6 +25,8 @@ type peer struct {
 type Stats struct{ received, duplicate, conflict, timeout, reconnect, limit, duration atomic.Int64 }
 type Server struct {
 	DB                     *pgxpool.Pool
+	Limiter *coordination.Limiter
+	RedisFallback atomic.Int64
 	Key                    []byte
 	SimURL, SimKey, WebDir string
 	Demo                   bool
@@ -60,6 +63,16 @@ func (s *Server) allow(key string, max int) bool {
 	v.n++
 	return v.n <= max
 }
+// allowAPI shares limits across API replicas; availability takes precedence during
+// Redis failure in the local demo. Per-process limits still apply in fallback.
+func (s *Server) allowAPI(ctx context.Context, key string,max int) bool {
+ if s.Limiter!=nil {
+  ok,err:=s.Limiter.Allow(ctx,key,max,time.Minute)
+  if err==nil {return ok}
+  s.RedisFallback.Add(1)
+ }
+ return s.allow(key,max)
+}
 func send(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -94,6 +107,7 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	var projected int64
 	s.DB.QueryRow(ctx, "SELECT coalesce(sum(total),0)::bigint FROM topic_counts").Scan(&projected)
 	fmt.Fprintf(w, "chargegrid_projected_events_total %d\n", projected)
+	fmt.Fprintf(w, "voltmesh_redis_rate_limit_fallback_total %d\n", s.RedisFallback.Load())
 	s.mu.RLock()
 	local := len(s.peers)
 	s.mu.RUnlock()

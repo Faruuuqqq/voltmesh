@@ -3,6 +3,7 @@ package app
 import (
 	"chargegrid/database"
 	"chargegrid/internal/config"
+	"chargegrid/internal/coordination"
 	"chargegrid/internal/csms"
 	"chargegrid/internal/messaging"
 	"chargegrid/internal/storage"
@@ -45,6 +46,12 @@ func Run(fixedRole string) {
 		}
 	}
 	s := csms.New(db)
+	if url:=config.Env("REDIS_URL",""); url!="" && (role=="api" || role=="all") {
+		limiter,err:=coordination.New(url)
+		if err!=nil {log.Fatal("invalid Redis URL")}
+		defer limiter.Close()
+		s.Limiter=limiter
+	}
 	s.Role = role
 	s.Key = []byte(config.Secret("JWT_SECRET"))
 	s.SimKey = config.Secret("SIM_KEY")
