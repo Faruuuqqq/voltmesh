@@ -264,6 +264,8 @@ export function Sessions(p: UI & { billing?: boolean }) {
     (v.station + ' ' + v.id + ' ' + v.site_name).toLowerCase().includes(q.toLowerCase()),
   )
   return (
+    <>
+    {bill&&<div className="stats"><Metric icon={Zap} label="Original bills" value={money(data.reduce((a,v)=>a+Number(v.cost||0),0))} detail="Loaded billing records"/><Metric icon={PlugZap} label="Billed energy" value={num(data.filter(v=>v.cost!=null).reduce((a,v)=>a+Number(v.energy_wh||0),0)/1000,1)+" kWh"} detail="Records with original cost"/><Metric icon={AlertTriangle} label="Discrepancies" value={discrepancies.isLoading||discrepancies.isError?"—":num(discrepancies.data?.length||0)} detail="Up to 500 records"/><Metric icon={Activity} label="Ledger adjustments" value={adjustments.isLoading||adjustments.isError?"—":num(adjustments.data?.length||0)} detail="Up to 500 entries"/></div>}
     <Card className="panel">
       <header>
         <Filter q={q} set={set} placeholder="Station, site or transaction" />
@@ -276,12 +278,12 @@ export function Sessions(p: UI & { billing?: boolean }) {
           review.
         </div>
       )}
-      {bill && <div className="block">
-        <h2>Billing reconciliation · adjustment ledger</h2>
+      {bill && <div className="block reconciliation-panel">
+        <div className="section-intro"><small>RECONCILIATION</small><h2>Billing reconciliation · adjustment ledger</h2></div>
         {discrepancies.isError ? <p>Reconciliation unavailable.</p> : discrepancies.isLoading ? <p>Checking ledger…</p> :
           <><p>{discrepancies.data?.length || 0} discrepancies shown (max 500). Original bills remain unchanged. Corrections are separate ledger entries.</p>
-          <Input placeholder="Correction reason (minimum 8 characters)" value={reason} onChange={e=>setReason(e.target.value)}/>
-          <Table cols={['Station','Transaction','Effective','Expected','Action']} rows={(discrepancies.data || []).map(v=>[v.station,v.id,money(v.effective_cost),money(v.expected_cost),['Admin','Finance'].includes(p.user.role)?<Button variant="legacy" size="native" disabled={reason.trim().length<8} onClick={async()=>{await p.act('billing-corrections',{station:v.station,id:v.id,reason});await discrepancies.refetch();await adjustments.refetch()}}>Record correction</Button>:'Review'])}/>
+          <Input aria-label="Correction reason" placeholder="Correction reason (minimum 8 characters)" value={reason} onChange={e=>setReason(e.target.value)}/>
+          <Table cols={['Station','Transaction','Effective','Expected','Action']} rows={(discrepancies.data || []).map(v=>[v.station,v.id,money(v.effective_cost),money(v.expected_cost),['Admin','Finance'].includes(p.user.role)?<Button variant="legacy" size="native" disabled={reason.trim().length<8} onClick={async()=>{if(!window.confirm("Record an append-only billing correction for "+v.id+"?"))return;const result=await p.act('billing-corrections',{station:v.station,id:v.id,reason:reason.trim()});if(result){setReason("");await discrepancies.refetch();await adjustments.refetch()}}}>Record correction</Button>:'Review'])}/>
           <h3>Adjustment history</h3><Table cols={['Station','Transaction','Delta','Reason','Actor']} rows={(adjustments.data||[]).map(v=>[v.station,v.id,money(v.delta),v.reason,v.actor])}/></>}
         </div>}
       <Table
@@ -322,6 +324,7 @@ export function Sessions(p: UI & { billing?: boolean }) {
         onRow={(i) => (bill ? p.open('json', rows[i]) : p.go('station/' + rows[i].station))}
       />
     </Card>
+    </>
   )
 }
 export function Reservations(p: UI) {
