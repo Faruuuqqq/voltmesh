@@ -8,7 +8,8 @@
 - [x] Add cert-manager certificate templates and leaf reload.
 - [x] Consolidate shared frontend primitives.
 - [ ] Full latest-commit CI, including browser and authenticated Kafka integration.
-- [ ] Review fleet benchmark 100/500/1000/2000 artifacts, including any failed runs.
+- [x] Verify all four fleet benchmark jobs passed and preserve log-derived summary JSON.
+- [ ] Review full resource/lag sample artifacts and repeat on a controlled sustained-load host.
 - [ ] Verify cert-manager lifecycle and managed broker against target deployment.
 - [ ] Provision actual cloud dependencies only when account, region and budget are approved.
 - [ ] Merge tested changes; create version tag and publish OCI image/SBOM.

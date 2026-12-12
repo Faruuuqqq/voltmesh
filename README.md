@@ -65,7 +65,7 @@ docker compose -f compose.yaml -f compose.distributed.yaml up --build -d
 
 The Kubernetes baseline at commit `49511f7` connected 20 stations, verified gateway replacement and API scaling, and handled **13,214 requests with zero errors at 880.57 requests/s** (p95 13.42 ms). Eight concurrent clients, 15-second closed-loop read benchmark on a shared CI runner; not production capacity. [Report and raw data](docs/benchmark-report.md).
 
-The 100–2,000 station matrix runs Kafka-enabled performance tests and publishes JSON artifacts. See [benchmark protocol](docs/benchmarking.md) and [CI](https://github.com/Faruuuqqq/voltmesh/actions/workflows/fleet-benchmark.yml). Historical V1 results remain separately documented.
+All four 100–2,000 station Kafka-enabled matrix jobs passed at commit `a54ed2f`. The 2,000-station run maintained 2,000 online, observed 556.42 projected events/s, and measured API p95 372.49 ms with zero HTTP errors. This was a short shared-runner test, not a sustained capacity guarantee. The results expose a read-latency scaling tradeoff; JSON evidence is linked in the report. See [benchmark protocol](docs/benchmarking.md) and [CI](https://github.com/Faruuuqqq/voltmesh/actions/workflows/fleet-benchmark.yml). Historical V1 results remain separately documented.
 
 ## Documentation
 
