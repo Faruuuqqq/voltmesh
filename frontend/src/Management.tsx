@@ -137,74 +137,31 @@ const scenarios = [
   ['peak', 'Peak demand', 'Start a session on each available EVSE.'],
 ]
 export function Lab(p: UI) {
-  const [target, set] = useState(''),
-    [a, setA] = useState('disconnect'),
-    [percent, change] = useState(30)
-  const [log, setLog] = useState<string[]>([])
-  const run = async () => {
-    const v = await p.act('simulation', { station: target, action: a, percent })
-    if (v)
-      setLog([
-        clock(new Date().toISOString(), false) + ' · ' + a + ' queued for ' + v.queued + ' device(s)',
-        ...log,
-      ])
+  const [target,set]=useState(''),[a,setA]=useState('disconnect'),[percent,change]=useState(30)
+  const [busy,setBusy]=useState(false)
+  const [log,setLog]=useState<{time:string;scenario:string;queued:number}[]>([])
+  const online=p.devices.filter(d=>d.online).length
+  const selected=scenarios.find(s=>s[0]===a)
+  const run=async()=>{
+    if(busy||!p.devices.length)return
+    setBusy(true)
+    try{
+      const result=await p.act('simulation',{station:target,action:a,percent})
+      if(result)setLog(old=>[{time:new Date().toISOString(),scenario:selected?.[1]||a,queued:result.queued},...old].slice(0,20))
+    }finally{setBusy(false)}
   }
-  return (
-    <>
-      <Card className="lab panel">
-        <div>
-          <small>CHARGEGRID SIMULATOR</small>
-          <h2>Virtual charging network</h2>
-          <p>
-            {p.devices.filter((d) => d.online).length} of {p.devices.length} stations online · OCPP 2.0.1
-          </p>
-          <Button variant="legacy" size="native" onClick={() => p.go('events')}>
-            Inspect events <ChevronRight />
-          </Button>
-        </div>
-      </Card>
-      <Card className="panel block">
-        <h2>Run a scenario</h2>
-        <div className="fields">
-          <label>
-            Target
-            <Select
-              value={target}
-              set={set}
-              items={[
-                ['', 'Fleet percentage'],
-                ...p.devices.map((d) => [d.id, d.id + ' · ' + d.site_name]),
-              ]}
-            />
-          </label>
-          <label>
-            Scenario
-            <Select value={a} set={setA} items={scenarios.map((s) => s.slice(0, 2))} />
-          </label>
-        </div>
-        {!target && (
-          <label>
-            First {percent}% of the fleet, ordered by station ID
-            <Input
-              type="range"
-              min="1"
-              max="100"
-              value={percent}
-              onChange={(e) => change(+e.target.value)}
-            />
-          </label>
-        )}
-        <p>{scenarios.find((s) => s[0] === a)?.[2]}</p>
-        <Button variant="legacy" size="native" className="primary" onClick={run}>
-          <Play />
-          Run scenario
-        </Button>
-        {log.slice(0, 4).map((s, i) => (
-          <p key={i}>{s}</p>
-        ))}
-      </Card>
-    </>
-  )
+  return <>
+    <Card className="lab panel"><div><small>VOLTMESH SIMULATION LAB</small><h2>Virtual charging network</h2><p>{online} of {p.devices.length} stations online · OCPP 2.0.1 subset</p><Button onClick={()=>p.go('events')}>Inspect events <ChevronRight/></Button></div></Card>
+    <Card className="panel block"><div className="section-intro"><small>01 / SELECT SCENARIO</small><h2>Run a scenario</h2><p>Inject a controlled fault or workload into virtual devices.</p></div>
+      <div className="scenario-grid">{scenarios.map(s=><button type="button" className="scenario-option" key={s[0]} aria-pressed={a===s[0]} onClick={()=>setA(s[0])}><b>{s[1]}</b><span>{s[2]}</span></button>)}</div>
+      <div className="section-intro"><small>02 / TARGET & EXECUTE</small><h2>Choose target</h2></div>
+      <label>Target<Select value={target} set={set} items={[['','Fleet percentage'],...p.devices.map(d=>[d.id,d.id+' · '+d.site_name])]}/></label>
+      {!target&&<label className="scenario-range">First {percent}% of fleet, ordered by station ID<Input aria-label="Fleet percentage" type="range" min="1" max="100" value={percent} onChange={e=>change(+e.target.value)}/></label>}
+      <div className="scenario-summary"><b>{selected?.[1]}</b><p>{selected?.[2]}</p><small>{target?'Target station: '+target:'Target: '+percent+'% of fleet'} · Virtual devices only</small></div>
+      <Button variant="default" disabled={busy||!p.devices.length} onClick={run}><Play/>{busy?'Submitting…':'Run scenario'}</Button>
+    </Card>
+    <Card className="panel"><header><div><h2>Scenario history</h2><p>Requests acknowledged by the simulator API in this browser session.</p></div><Button disabled={!log.length} onClick={()=>setLog([])}>Clear history</Button></header><Table cols={['Time · WIB','Scenario','Queued devices']} rows={log.map(v=>[clock(v.time,false),v.scenario,v.queued])} empty="No scenarios submitted in this session"/></Card>
+  </>
 }
 export function Dialog(p: UI & { kind: string; data: Row; close: () => void }) {
   const { kind, data: v, close } = p

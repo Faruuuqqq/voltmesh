@@ -27,10 +27,12 @@ VoltMesh is a virtual charging station management system (CSMS) that demonstrate
 | 500 stations, nominal 2-hour soak | 500 minimum sampled online; 135.11 projected events/s; post-soak API p95 75.79 ms |
 | Kubernetes, 20 stations | Gateway replacement and command recovery; API scaled to 2 replicas |
 | Kubernetes API microbenchmark | 13,214 successful reads, 880.57 req/s, p95 13.42 ms, 0 HTTP errors |
+| Bounded station reads | 100-station page p95 129.72 ms vs 618.39 ms for full 2,000-station inventory; different response sizes |
+| Certificate reissuance | Verified fresh mTLS handshake with reissued leaf in kind |
 
 Sources: [short fleet matrix](https://github.com/Faruuuqqq/voltmesh/actions/runs/48960253278), [sustained fleet tests](https://github.com/Faruuuqqq/voltmesh/actions/runs/48962851900), [kind benchmark](https://github.com/Faruuuqqq/voltmesh/actions/runs/48960053647). Each scenario uses its own commit and conditions. Shared runners, sampled connectivity and closed-loop reads are not a production capacity guarantee. The 2,000-station test is short; the soak API measurements were collected after the fleet sampling window.
 
-[Benchmark protocol](docs/benchmarking.md) · [Historical results and raw summaries](docs/benchmark-report.md)
+[Benchmark protocol](docs/benchmarking.md) · [Historical results and raw summaries](docs/benchmark-report.md) · [Bounded-read comparison](docs/read-optimization.md)
 
 ## Quick start
 
@@ -86,7 +88,7 @@ PostgreSQL is the authoritative store for leases, commands, sessions and transac
 | Energy optimization | Fair, priority, deadline and energy-target planning; optional simulator-only reduction-first dispatch |
 | Security | Argon2id, JWT, refresh rotation/revocation, role/tenant scope, TLS/mTLS and Kafka SCRAM |
 | Data & observability | PostgreSQL, optional TimescaleDB, hourly rollups, Redis, Kafka, Jaeger, Prometheus and Grafana |
-| Operator console | React/TypeScript, TanStack Query, Recharts, live SSE invalidation, shared UI primitives |
+| Operator console | React/TypeScript, TanStack Query, Recharts, live SSE invalidation, station cards/table, dark theme, scenario lab |
 | Deployment | Compose, Helm/kind, Terraform for existing Kubernetes clusters, OCI release with SBOM/provenance |
 
 Automatic physical charging control and external payment settlement are not implemented. Default energy scheduling is shadow mode.

@@ -16,7 +16,8 @@
 - [x] Publish release notes with exact verified commit and limitations.
 - [x] Both nominal 30-minute and two-hour soak jobs passed (48962851900); log-derived metrics checked, full sample artifacts remain available.
 - [x] Certificate reissuance in kind passed (48963076517).
-- [ ] Bounded read benchmark retry and console browser checks on follow-up PR #2.
+- [x] Bounded read benchmark retry passed (49009974911); console browser checks passed (49010292960); PR #2 merged.
+- [ ] PR #3 expanded browser checks and gallery publication.
 
 ## Release notes candidate
 
