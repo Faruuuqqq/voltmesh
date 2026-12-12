@@ -116,6 +116,7 @@ chargegrid_event_processing_duration_seconds_count %d
 func (s *Server) Run(ctx context.Context) {
 	if s.Role == "all" || s.Role == "worker" {
 		go s.worker(ctx)
+		go s.MaintainTelemetry(ctx)
 	}
 	if s.Role == "all" || s.Role == "gateway" {
 		go s.dispatchLoop(ctx)

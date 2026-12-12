@@ -58,6 +58,9 @@ func (s *Server) meter(ctx context.Context, tx pgx.Tx, id string, ev int, at tim
 	if e != nil {
 		return e
 	}
+	if e = storeTelemetry(ctx, tx, id, ev, at, wh, w); e != nil {
+		return e
+	}
 	if w > cap {
 		s.Stats.limit.Add(1)
 		return incident(ctx, tx, id, ev, "POWER_LIMIT_EXCEEDED", "Measured power exceeds the applied profile")
