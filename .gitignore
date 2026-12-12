@@ -21,3 +21,5 @@ backups/
 *.tfvars
 *.tfplan
 /infrastructure/terraform/environment.yaml
+
+/benchmark-results/
