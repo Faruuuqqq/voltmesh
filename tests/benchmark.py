@@ -53,6 +53,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seconds",type=int,default=20)
     p.add_argument("--concurrency",type=int,default=8)
+    p.add_argument("--station-page-size",type=int,default=0)
     p.add_argument("--output",default="benchmark-results/api.json")
     p.add_argument("--max-error-rate",type=float,default=.01)
     p.add_argument("--max-p95-ms",type=float,default=None)
@@ -60,7 +61,9 @@ def main():
     if not 1<=args.seconds<=300 or not 1<=args.concurrency<=64:
         p.error("seconds must be 1–300; concurrency must be 1–64")
     token=e2e.login("admin")
-    routes=["sites","stations","sessions","analytics"]
+    if not 0<=args.station_page_size<=500:p.error("station page size must be 0–500")
+    stations="stations"+("?limit="+str(args.station_page_size) if args.station_page_size else "")
+    routes=["sites",stations,"sessions","analytics"]
     # Warm up once per route outside the measured window.
     for route in routes:
         e2e.api(route,token=token)

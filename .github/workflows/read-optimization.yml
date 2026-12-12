@@ -1,0 +1,31 @@
+name: Bounded read benchmark
+on:
+  push:
+    branches: ['perf/scale-and-cert-lifecycle']
+    paths: ['tests/benchmark.py', '.github/workflows/read-optimization.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      STATIONS: '2000'
+      HISTORY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f compose.yaml -f compose.distributed.yaml up --build -d
+      - run: curl --retry 50 --retry-all-errors --retry-delay 3 --max-time 5 -fsS http://127.0.0.1:8080/healthz
+      - run: python3 -c 'import sys; sys.path.insert(0,"tests"); import e2e; e2e.wait(lambda:e2e.metric("connected_stations")>=2000,240)'
+      - run: python3 tests/pagination_smoke.py
+      - run: python3 tests/benchmark.py --seconds 30 --concurrency 8 --output benchmark-results/full.json
+      - run: python3 tests/benchmark.py --seconds 30 --concurrency 8 --station-page-size 100 --output benchmark-results/paged.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bounded-read-comparison
+          path: benchmark-results/
+          if-no-files-found: ignore
+      - if: always()
+        run: docker compose -f compose.yaml -f compose.distributed.yaml down -v

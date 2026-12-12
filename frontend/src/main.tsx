@@ -226,15 +226,27 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
     window.addEventListener('hashchange', change)
     window.addEventListener('keydown', key)
     const feed = new EventSource('/api/v1/events/stream')
+    let connected=false, lastFleet=0
+    const refresh = () => {
+      const now=Date.now(), includeFleet=now-lastFleet>=5000
+      if(includeFleet)lastFleet=now
+      void client.invalidateQueries({
+        queryKey:['live'],
+        predicate:query=>includeFleet||!['stations','sites'].includes(String(query.queryKey[1]))
+      },{cancelRefetch:false})
+    }
     feed.onmessage = () => {
+      connected=true
       setStream(true)
-      client.invalidateQueries({ queryKey: ['live'] })
+      refresh()
     }
     feed.onerror = () => {
+      connected=false
       setStream(false)
-      client.invalidateQueries({ queryKey: ['live'] })
     }
+    const fallback=window.setInterval(()=>{if(!connected)refresh()},10000)
     return () => {
+      window.clearInterval(fallback)
       feed.close()
       window.removeEventListener('hashchange', change)
       window.removeEventListener('keydown', key)

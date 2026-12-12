@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+
 	"strings"
 	"time"
 )
@@ -180,8 +181,14 @@ func (s *Server) read(w http.ResponseWriter, r *http.Request, u auth.User) {
 			q += " WHERE f.id=" + filter
 			single = true
 		}
-		q += " ORDER BY f.id"
-	case "sessions", "billing":
+		if id==""{
+   limit,after,err:=stationPage(r)
+   if err!=nil{fail(w,400,err.Error());return}
+   if after!=""{q+=" WHERE f.id>"+bind(after)}
+   q+=" ORDER BY f.id"
+   if limit>0{q+=" LIMIT "+bind(limit)}
+  }else{q+=" ORDER BY f.id"}
+ case "sessions", "billing":
 		q = `SELECT x.*,f.online,f.site_name,f.site,e.power_w,b.cost,b.issued FROM sessions x JOIN fleet f ON x.station=f.id JOIN evses e ON e.station=x.station AND e.evse=x.evse LEFT JOIN billing b ON b.station=x.station AND b.id=x.id WHERE true`
 		if kind == "billing" {
 			if !allowed(u, "Finance", "Operator", "Manager") {
