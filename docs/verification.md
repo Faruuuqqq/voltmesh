@@ -1,0 +1,3 @@
+# V3–V5 verification
+
+The verification pipeline includes Go race/integration tests, frontend build, all-in-one E2E, distributed failover, Toxiproxy recovery, disposable Testcontainers, TimescaleDB hypertable verification, local mTLS, simulator-only auto charging, session security, and Jaeger service-export smoke checks. The frontend-lock workflow verifies the npm lockfile. Tests are scoped to isolated demo environments. The auto control overlay must never be used with physical chargers. Jaeger service export verifies ingestion from services, not full linkage of every command, event or hardware acknowledgement.

@@ -138,12 +138,15 @@ export function Station(p: UI & { id: string }) {
             {clock(d.last_seen)}
           </p>
         </div>
+        <div className="row">
+        {p.user.role==='Admin' && <Button onClick={async()=>{if(!window.confirm('Rotate credential? The station must be reconfigured to reconnect.'))return;const result=await p.act('stations/'+d.id+'/rotate-credential',{});if(result?.credential)p.open('json',result)}}>Rotate credential</Button>}
         {allow && (
           <button disabled={!d.online} onClick={() => command(1, 'Reset')}>
             <RotateCcw />
             Reset station
           </button>
         )}
+        </div>
       </section>
       {!d.online && (
         <div className="warn">

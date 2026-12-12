@@ -52,7 +52,9 @@ func Run(fixedRole string) {
 	s := csms.New(db)
  s.RequireSessions=true
  s.AutoSimulation=config.Env("AUTO_CHARGING_SIMULATION","false")=="true"
- stopTracing,err:=observability.Configure(ctx,config.Env("OTEL_EXPORTER_OTLP_ENDPOINT",""),role,s.Owner)
+ traceRole:=role
+ if role=="worker"{mode:=config.Env("KAFKA_ROLE","all");if mode=="relay"||mode=="projector"{traceRole=mode}}
+ stopTracing,err:=observability.Configure(ctx,config.Env("OTEL_EXPORTER_OTLP_ENDPOINT",""),traceRole,s.Owner)
  if err!=nil {log.Fatal("tracing setup: ",err)}
  defer stopTracing()
  var rpcServerOpts []grpc.ServerOption
