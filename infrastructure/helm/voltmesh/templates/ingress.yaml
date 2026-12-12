@@ -5,6 +5,7 @@ metadata:
   name: {{ .Release.Name }}
   annotations:
     nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
 spec:
   ingressClassName: {{ .Values.ingress.className }}

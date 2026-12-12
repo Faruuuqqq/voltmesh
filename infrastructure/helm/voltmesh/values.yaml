@@ -14,6 +14,7 @@ config:
   meterSeconds: 5
   activePercent: 60
   autoSimulation: false
+  secureCookies: false
 rpc:
   enabled: true
   mtls: false

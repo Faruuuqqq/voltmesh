@@ -15,13 +15,13 @@ func(s *Server) sessionValid(ctx context.Context,u auth.User)bool{
  err:=s.DB.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM auth_sessions a JOIN users p ON p.email=a.email WHERE a.id=$1 AND a.email=$2 AND a.revoked IS NULL AND a.expires>now() AND p.org=$3 AND p.role=$4 AND coalesce(p.site,'')=$5)`,u.ID,u.Email,u.Org,u.Role,u.Site).Scan(&valid)
  return err==nil&&valid
 }
-func sessionCookie(w http.ResponseWriter,r *http.Request,name,value,path string,age int){
- http.SetCookie(w,&http.Cookie{Name:name,Value:value,Path:path,MaxAge:age,HttpOnly:true,Secure:r.TLS!=nil,SameSite:http.SameSiteStrictMode})
+func(s *Server) sessionCookie(w http.ResponseWriter,r *http.Request,name,value,path string,age int){
+ http.SetCookie(w,&http.Cookie{Name:name,Value:value,Path:path,MaxAge:age,HttpOnly:true,Secure:s.SecureCookies||r.TLS!=nil,SameSite:http.SameSiteStrictMode})
 }
 func(s *Server) issueSession(w http.ResponseWriter,r *http.Request,u auth.User,refresh string){
  tok,err:=u.Sign(s.Key);if err!=nil{fail(w,500,"Cannot sign session");return}
- sessionCookie(w,r,"cg_token",tok,"/",900)
- sessionCookie(w,r,"cg_refresh",refresh,"/api/v1/auth",86400)
+ s.sessionCookie(w,r,"cg_token",tok,"/",900)
+ s.sessionCookie(w,r,"cg_refresh",refresh,"/api/v1/auth",86400)
  send(w,200,M{"user":u,"token":tok})
 }
 func(s *Server) createSession(w http.ResponseWriter,r *http.Request,u auth.User){
@@ -50,7 +50,7 @@ func(s *Server) logout(w http.ResponseWriter,r *http.Request){
  u,err:=auth.Parse(raw,s.Key)
  if err==nil&&u.ID!=""{if _,err=s.DB.Exec(r.Context(),"UPDATE auth_sessions SET revoked=now() WHERE id=$1 AND email=$2",u.ID,u.Email);err!=nil{fail(w,503,"Could not revoke session");return}}
  if c,e:=r.Cookie("cg_refresh");e==nil&&len(c.Value)==64{if _,err=s.DB.Exec(r.Context(),"UPDATE auth_sessions SET revoked=now() WHERE refresh_digest=$1",auth.Digest(c.Value));err!=nil{fail(w,503,"Could not revoke session");return}}
- sessionCookie(w,r,"cg_token","","/",-1);sessionCookie(w,r,"cg_refresh","","/api/v1/auth",-1);send(w,200,M{"ok":true})
+ s.sessionCookie(w,r,"cg_token","","/",-1);s.sessionCookie(w,r,"cg_refresh","","/api/v1/auth",-1);send(w,200,M{"ok":true})
 }
 func(s *Server) rotateCredential(w http.ResponseWriter,r *http.Request,u auth.User){
  if !allowed(u){deny(w);return}

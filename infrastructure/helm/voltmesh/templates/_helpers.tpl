@@ -4,6 +4,8 @@ app.kubernetes.io/name: voltmesh
 app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- end -}}
 {{- define "voltmesh.config" -}}
+- name: COOKIE_SECURE
+  value: {{ or .Values.ingress.enabled .Values.config.secureCookies | quote }}
 - name: ADDRESS
   value: ":8080"
 - name: STATIONS

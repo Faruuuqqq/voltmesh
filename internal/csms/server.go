@@ -29,6 +29,7 @@ type Server struct {
 	Limiter *coordination.Limiter
 	RedisFallback atomic.Int64
  RequireSessions bool
+ SecureCookies bool
  AutoSimulation bool
  RPCFailures atomic.Int64
  RPCSuccess atomic.Int64
@@ -149,6 +150,7 @@ func (s *Server) Run(ctx context.Context) {
 		go s.worker(ctx)
 		go s.MaintainTelemetry(ctx)
 		go s.runPolicies(ctx)
+ go s.cleanupSessions(ctx)
 	}
 	if s.Role == "all" || s.Role == "gateway" {
 		go s.dispatchLoop(ctx)

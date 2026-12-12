@@ -55,6 +55,7 @@ func Run(fixedRole string) {
  if bootstrapOnly {log.Print("VoltMesh bootstrap complete");return}
 	s := csms.New(db)
  s.RequireSessions=true
+ s.SecureCookies=config.Env("COOKIE_SECURE","false")=="true"
  s.AutoSimulation=config.Env("AUTO_CHARGING_SIMULATION","false")=="true"
  traceRole:=role
  if role=="worker"{mode:=config.Env("KAFKA_ROLE","all");if mode=="relay"||mode=="projector"{traceRole=mode}}
