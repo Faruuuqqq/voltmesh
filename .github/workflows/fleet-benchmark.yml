@@ -1,0 +1,39 @@
+name: Fleet performance benchmark
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tests/fleet_benchmark.py'
+      - '.github/workflows/fleet-benchmark.yml'
+permissions:
+  contents: read
+jobs:
+  fleet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        stations: [100, 500, 1000, 2000]
+    env:
+      STATIONS: ${{ matrix.stations }}
+      HISTORY: 'false'
+      METER_SECONDS: '5'
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f compose.yaml -f compose.distributed.yaml up --build -d
+      - run: curl --retry 50 --retry-all-errors --retry-delay 3 --max-time 5 -fsS http://127.0.0.1:8080/healthz
+      - name: Measure fleet resources, throughput and broker lag
+        run: python3 tests/fleet_benchmark.py --stations "$STATIONS" --seconds 60 --output "benchmark-results/fleet-$STATIONS.json"
+      - name: Measure authenticated API
+        run: python3 tests/benchmark.py --seconds 30 --concurrency 8 --output "benchmark-results/api-$STATIONS.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fleet-${{ matrix.stations }}
+          path: benchmark-results/
+          if-no-files-found: ignore
+      - if: failure()
+        run: docker compose -f compose.yaml -f compose.distributed.yaml logs --tail=80
+      - if: always()
+        run: docker compose -f compose.yaml -f compose.distributed.yaml down -v
