@@ -24,6 +24,15 @@ type envelope struct {
 var topics = []string{"charging.station.events", "charging.transaction.events", "charging.telemetry.events", "charging.command.events", "charging.reservation.events", "charging.billing.events", "charging.incident.events"}
 
 func Start(ctx context.Context, db *pgxpool.Pool, address string) error {
+	return StartMode(ctx, db, address, "all")
+}
+
+// StartMode separates relay and projection workers while preserving the legacy combined mode.
+func StartMode(ctx context.Context, db *pgxpool.Pool, address, mode string) error {
+	if mode != "all" && mode != "relay" && mode != "projector" && mode != "off" {
+		return fmt.Errorf("invalid Kafka role %q", mode)
+	}
+	if mode == "off" { return nil }
 	if address == "" {
 		log.Print("Kafka disabled; events retained in outbox")
 		return nil
@@ -33,13 +42,16 @@ func Start(ctx context.Context, db *pgxpool.Pool, address string) error {
 	if e != nil {
 		return e
 	}
-	in, e := kgo.NewClient(servers, kgo.AllowAutoTopicCreation(), kgo.ConsumeTopics(topics...), kgo.ConsumerGroup("cg-projection-v1"), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
-	if e != nil {
-		out.Close()
-		return e
+	var in *kgo.Client
+	if mode != "relay" {
+		in, e = kgo.NewClient(servers, kgo.AllowAutoTopicCreation(), kgo.ConsumeTopics(topics...), kgo.ConsumerGroup("cg-projection-v1"), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
+		if e != nil {
+			out.Close()
+			return e
+		}
 	}
+	if mode != "projector" {
 	go func() {
-		defer out.Close()
 		for ctx.Err() == nil {
 			n, e := publish(ctx, db, out)
 			if e != nil {
@@ -50,6 +62,8 @@ func Start(ctx context.Context, db *pgxpool.Pool, address string) error {
 			}
 		}
 	}()
+	}
+	if in != nil {
 	go func() {
 		defer func() { in.AllowRebalance(); in.Close() }()
 		for ctx.Err() == nil {
@@ -106,6 +120,9 @@ func Start(ctx context.Context, db *pgxpool.Pool, address string) error {
 			in.AllowRebalance()
 		}
 	}()
+	}
+	// The producer is also used for dead letters by the projector.
+	go func() { <-ctx.Done(); out.Close() }()
 	return nil
 }
 func publish(ctx context.Context, db *pgxpool.Pool, c *kgo.Client) (int, error) {

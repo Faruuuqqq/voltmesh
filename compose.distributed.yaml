@@ -13,6 +13,7 @@ x-process: &process
     PROCESS_ROLE: gateway
 services:
   api:
+    command: ["/app/control-api"]
     environment:
       PROCESS_ROLE: api
     healthcheck:
@@ -22,13 +23,33 @@ services:
       retries: 60
   gateway-a:
     <<: *process
+    command: ["/app/gateway"]
   gateway-b:
     <<: *process
+    command: ["/app/gateway"]
   worker:
     <<: *process
+    command: ["/app/worker"]
     environment:
       <<: *process-env
       PROCESS_ROLE: worker
+      KAFKA_ROLE: "off"
+  relay:
+    <<: *process
+    command: ["/app/worker"]
+    environment:
+      <<: *process-env
+      PROCESS_ROLE: worker
+      WORKER_SCHEDULER: "false"
+      KAFKA_ROLE: relay
+  projector:
+    <<: *process
+    command: ["/app/worker"]
+    environment:
+      <<: *process-env
+      PROCESS_ROLE: worker
+      WORKER_SCHEDULER: "false"
+      KAFKA_ROLE: projector
   gateway-proxy:
     image: nginx:1.28-alpine
     restart: unless-stopped

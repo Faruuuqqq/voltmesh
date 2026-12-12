@@ -13,7 +13,7 @@ COPY cmd/ cmd/
 COPY database/ database/
 COPY internal/ internal/
 RUN CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /out/simulator ./cmd/simulator && \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
+    for name in api control-api gateway worker; do CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "/out/$name" "./cmd/$name" || exit 1; done
 
 FROM debian:bookworm-slim
 WORKDIR /app
