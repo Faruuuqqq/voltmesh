@@ -57,14 +57,16 @@ def main():
     parser.add_argument("--stations",type=int,required=True)
     parser.add_argument("--seconds",type=int,default=60)
     parser.add_argument("--output",required=True)
+    parser.add_argument("--sample-interval",type=int,default=5)
     args=parser.parse_args()
+    if args.seconds<1 or args.sample_interval<1: parser.error("positive duration and interval required")
     e2e.wait(lambda:e2e.metric("connected_stations")>=args.stations,240)
     e2e.wait(lambda:e2e.metric("projected_events_total")>0,120)
     start=time.monotonic()
     samples=[]
     while not samples or time.monotonic()-start<args.seconds:
         samples.append(sample())
-        time.sleep(5)
+        time.sleep(min(args.sample_interval,max(0,args.seconds-(time.monotonic()-start))))
     first,last=samples[0],samples[-1]
     duration=max(last["time"]-first["time"],.001)
     report={"commit":os.getenv("GITHUB_SHA","local"),"stationCount":args.stations,

@@ -1,0 +1,95 @@
+name: Publish verified portfolio release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/release-target.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portfolio-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      target: ${{ steps.gate.outputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -r .version .github/release-target.json)
+          target=$(jq -r .target .github/release-target.json)
+          verified=$(jq -r .verified .github/release-target.json)
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$target" =~ ^[0-9a-f]{40}$ && "$verified" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$target" origin/main
+          git diff --quiet "$target" "$verified"
+          for workflow in verify.yml kubernetes.yml terraform.yml frontend-lock.yml kafka-security.yml; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$verified&event=push" --jq '.workflow_runs | any(.conclusion == "success")' | grep -qx true
+          done
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "Release already exists; refusing overwrite" >&2
+            exit 1
+          fi
+          if git rev-parse --verify "refs/tags/$version" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing overwrite" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.target }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        id: build
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/faruuuqqq/voltmesh:${{ needs.verify.outputs.version }}
+            ghcr.io/faruuuqqq/voltmesh:sha-${{ needs.verify.outputs.target }}
+          labels: org.opencontainers.image.source=https://github.com/Faruuuqqq/voltmesh
+          provenance: mode=max
+          sbom: true
+      - name: Publish versioned GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          TARGET: ${{ needs.verify.outputs.target }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cat > /tmp/release.md <<EOF
+          Verified virtual EV charging portfolio release.
+
+          Includes distributed API/gateways, Kafka event processing, Redis, gRPC, TimescaleDB, mTLS, tracing, energy scheduling, billing corrections, Kubernetes/Helm and Terraform.
+
+          Evidence: 20-station kind failover and short 100–2,000 station Kafka-enabled benchmarks. Not production-certified, no physical charger or payment processing.
+
+          Commit: $TARGET
+          OCI (linux/amd64): ghcr.io/faruuuqqq/voltmesh@$DIGEST
+
+          See docs/benchmark-report.md for measurement conditions.
+          EOF
+          gh release create "$VERSION" --target "$TARGET" --title "VoltMesh $VERSION — Portfolio release" --notes-file /tmp/release.md

@@ -1,0 +1,40 @@
+name: Sustained fleet soak
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/soak.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - stations: 1000
+            seconds: 1800
+          - stations: 500
+            seconds: 7200
+    env:
+      STATIONS: ${{ matrix.stations }}
+      HISTORY: 'false'
+      METER_SECONDS: '5'
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f compose.yaml -f compose.distributed.yaml up --build -d
+      - run: curl --retry 50 --retry-all-errors --retry-delay 3 --max-time 5 -fsS http://127.0.0.1:8080/healthz
+      - run: python3 tests/fleet_benchmark.py --stations "$STATIONS" --seconds "${{ matrix.seconds }}" --sample-interval 30 --output "benchmark-results/soak-$STATIONS.json"
+      - run: python3 tests/benchmark.py --seconds 60 --concurrency 8 --output "benchmark-results/soak-api-$STATIONS.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-${{ matrix.stations }}-${{ matrix.seconds }}
+          path: benchmark-results/
+          if-no-files-found: ignore
+      - if: failure()
+        run: docker compose -f compose.yaml -f compose.distributed.yaml logs --tail=80
+      - if: always()
+        run: docker compose -f compose.yaml -f compose.distributed.yaml down -v

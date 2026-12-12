@@ -23,3 +23,5 @@ backups/
 /infrastructure/terraform/environment.yaml
 
 /benchmark-results/
+
+/.env.private-demo

@@ -8,7 +8,7 @@ VoltMesh is a Go-based Charging Station Management System (CSMS) and React opera
 
 [![Verify](https://github.com/Faruuuqqq/voltmesh/actions/workflows/verify.yml/badge.svg)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/verify.yml) [![Kubernetes](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kubernetes.yml/badge.svg)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kubernetes.yml)
 
-> Release candidate under development in PR #1. Simulation only: not OCPP-certified, not approved for physical charger control, and not a real payment system. Check CI for the exact commit under evaluation.
+> V3–V7 portfolio baseline merged in PR #1. Simulation only: not OCPP-certified, not approved for physical charger control, and not a real payment system. Check CI for the exact commit under evaluation.
 
 ## Architecture
 
@@ -71,7 +71,7 @@ All four 100–2,000 station Kafka-enabled matrix jobs passed at commit `a54ed2f
 
 - [Architecture and OCPP scope](docs/architecture.md)
 - [API reference](docs/api.md)
-- [Kubernetes lab](docs/kubernetes.md) · [Terraform deployment](docs/cloud-deployment.md)
+- [Kubernetes lab](docs/kubernetes.md) · [Terraform deployment](docs/cloud-deployment.md) · [No-cost deployment](docs/free-deployment.md)
 - [Session security](docs/security-sessions.md) · [Kafka TLS/SCRAM](docs/kafka-security.md) · [Certificate lifecycle](docs/certificate-lifecycle.md)
 - [Automatic simulation profiles](docs/auto-charging.md) · [Energy targets and billing](docs/ADR-006-energy-billing.md)
 - [Test and release checklist](docs/release-checklist.md) · [Benchmark report](docs/benchmark-report.md)
