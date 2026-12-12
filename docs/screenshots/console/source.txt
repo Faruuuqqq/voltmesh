@@ -1,0 +1,2 @@
+Captured from commit 29af483b0d6b3e6fe655397a082ecfecfcf52776 by browser run 49017663772.
+All data is from the isolated demo fixture.

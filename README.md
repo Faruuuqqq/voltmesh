@@ -16,7 +16,9 @@ VoltMesh is a virtual charging station management system (CSMS) that demonstrate
 
 > Portfolio engineering demonstration. No real payments, physical charger safety certification or production OCPP certification. Demo credentials are local-only.
 
-![VoltMesh operations console — historical release screenshot](docs/screenshots/dashboard.png)
+![VoltMesh operations console — tested demo fixture](docs/screenshots/console/overview-desktop.png)
+
+[Desktop and mobile screenshot gallery](docs/screenshots/console/README.md)
 
 ## Engineering evidence
 
