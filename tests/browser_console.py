@@ -27,6 +27,11 @@ def main():
         expect(page.get_by_role("heading",name="Station explorer")).to_be_visible()
         expect(page.locator("tbody tr").first).to_be_visible()
         page.screenshot(path=str(OUT/"stations-desktop.png"),full_page=True)
+        search=page.get_by_role("textbox",name="Search stations or sites")
+        search.fill("no-such-station-zzzz")
+        expect(page.get_by_text("No stations match these filters",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Clear filters").click()
+        expect(page.locator("tbody tr").first).to_be_visible()
         page.get_by_role("button",name="Card view").click()
         expect(page.locator(".station-tile").first).to_be_visible()
         page.screenshot(path=str(OUT/"stations-cards.png"),full_page=True)
@@ -53,8 +58,12 @@ def main():
         expect(page.get_by_role("heading",name="Site capacity")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"),"mobile horizontal document overflow"
         page.screenshot(path=str(OUT/"overview-mobile.png"),full_page=True)
+        page.get_by_role("button",name="Menu",exact=True).click()
+        expect(page.get_by_role("button",name="Menu",exact=True)).to_have_attribute("aria-expanded","true")
+        page.keyboard.press("Escape")
+        expect(page.get_by_role("button",name="Menu",exact=True)).to_have_attribute("aria-expanded","false")
         assert not errors,errors
-        print("PASS: login, desktop overview, capacity panel, station navigation, search dialog, keyboard dismissal and mobile width",flush=True)
+        print("PASS: login, overview, inventory filters and cards, station details, smart charging, analytics, billing, simulation lab, theme persistence, search, mobile navigation and width",flush=True)
         ctx.close()
         browser.close()
 

@@ -129,16 +129,18 @@ export function Select({
   set,
   items,
   icon,
+  label: accessibleName,
 }: {
   value: string
   set: (s: string) => void
   items: (string | string[])[]
   icon?: React.ReactNode
+  label?: string
 }) {
   return (
     <div className="select">
       {icon}
-      <select aria-label={icon ? undefined : "Choose filter"} value={value} onChange={(e) => set(e.target.value)}>
+      <select aria-label={accessibleName} value={value} onChange={(e) => set(e.target.value)}>
         {items.map((it) =>
           Array.isArray(it) ? (
             <option key={it[0]} value={it[0]}>
@@ -186,18 +188,18 @@ export function Table({
   const start = Math.min(p * size, Math.max(0, Math.floor((rows.length - 1) / size) * size))
   return (
     <>
-      <div className="scroll">
+      <div className="scroll" tabIndex={0} role="region" aria-label="Scrollable results table">
         <table>
           <thead>
             <tr>
               {cols.map((c) => (
-                <th key={c}>{c}</th>
+                <th key={c} scope="col">{c}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.slice(start, start + size).map((r, i) => (
-              <tr key={i} className={onRow ? 'click' : ''} tabIndex={onRow ? 0 : undefined} onKeyDown={e=>{if(onRow&&e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();onRow(start+i)}}} onClick={() => onRow?.(start + i)}>
+              <tr key={start+i} className={onRow ? 'click' : ''} tabIndex={onRow ? 0 : undefined} onKeyDown={e=>{if(onRow&&e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();onRow(start+i)}}} onClick={e=>{if(!(e.target as HTMLElement).closest("button,a,input,select,textarea"))onRow?.(start+i)}}>
                 {r.map((v, j) => (
                   <td key={j}>{v}</td>
                 ))}

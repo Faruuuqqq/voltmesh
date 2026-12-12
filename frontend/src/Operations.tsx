@@ -95,9 +95,9 @@ export function Stations(p: UI) {
       </header>
       <div className="inventory-filters toolbar">
         <Filter q={q} set={v=>{search(v);setPage(0)}} placeholder="Search stations or sites"/>
-        <Select value={state} set={v=>{filter(v);setPage(0)}} items={['All statuses','Charging','Available','Offline','Reserved','Faulted','Unavailable']}/>
-        <Select value={vendor} set={v=>{setVendor(v);setPage(0)}} items={['All vendors',...new Set(p.devices.map(d=>d.vendor))]}/>
-        <Select value={order} set={v=>{setOrder(v);setPage(0)}} items={['Station ID','Power demand','Last seen']}/>
+        <Select label="Station status" value={state} set={v=>{filter(v);setPage(0)}} items={['All statuses','Charging','Available','Offline','Reserved','Faulted','Unavailable']}/>
+        <Select label="Station vendor" value={vendor} set={v=>{setVendor(v);setPage(0)}} items={['All vendors',...new Set(p.devices.map(d=>d.vendor))]}/>
+        <Select label="Sort stations" value={order} set={v=>{setOrder(v);setPage(0)}} items={['Station ID','Power demand','Last seen']}/>
         {(q||state!=='All statuses'||vendor!=='All vendors'||order!=='Station ID')&&<Button onClick={clear}><X size={14}/> Clear filters</Button>}
       </div>
       {view==='table'?<Table key={[q,state,vendor,order].join('|')} cols={['Station','Location','Vendor','Connection','Status','Live power','Last seen','']}
@@ -427,12 +427,20 @@ export function Smart(p: UI) {
   const total = plan.reduce((a, b) => a + b, 0)
   const manual=strategy!=="energy"
   const effectiveCap=valid?Math.min(capW,peakW||capW):0
+  const loadSavedPolicy=()=>{
+    const saved=policy.data
+    if(!saved)return
+    setStrategy(saved.strategy||"fair");setPeak(Number(saved.peakW||0)/1000)
+    setAutomatic(!!saved.autoDispatch&&p.user.role==="Admin")
+    setHints(Object.fromEntries((saved.preferences||[]).map((v:Row)=>[v.station+"/"+v.evse,{priority:v.priority||0,deadline:v.deadline?new Date(Date.parse(v.deadline)-new Date(v.deadline).getTimezoneOffset()*60000).toISOString().slice(0,16):undefined}])))
+  }
   return (
     <>
       <Card className="panel block planning-panel">
         <div className="section-intro"><small>01 / MANUAL PLANNING</small><h2>Configure power allocation</h2><p>Preview allocation before sending profiles to virtual devices.</p></div>
         <div className="row spread">
           <Select
+            label="Charging site"
             value={id}
             set={(v) => {
               choose(v)
@@ -457,6 +465,7 @@ export function Smart(p: UI) {
         </p>
         <div className="row">
           <Input
+            aria-label="Proposed site limit slider"
             type="range"
             min={1}
             max={Math.max(
@@ -468,6 +477,7 @@ export function Smart(p: UI) {
             onChange={(e) => setCap(+e.target.value)}
           />
           <Input
+            aria-label="Proposed site limit in kW"
             type="number"
             className="narrow"
             value={cap}
@@ -478,7 +488,7 @@ export function Smart(p: UI) {
           kW
         </div>
         <div className="row" style={{ flexWrap: 'wrap', marginTop: 12 }}>
-          <Select value={strategy} set={setStrategy} items={[["fair", "Max-min fairness"], ["priority", "Priority first"], ["deadline", "Earliest deadline first"], ["energy", "Energy target (shadow)"]]} />
+          <Select label="Allocation strategy" value={strategy} set={setStrategy} items={[["fair", "Max-min fairness"], ["priority", "Priority first"], ["deadline", "Earliest deadline first"], ["energy", "Energy target (shadow)"]]} />
           <label>Peak cap (kW, 0 = off) <Input type="number" className="narrow" min={0} max={cap} value={peak} onChange={(e) => setPeak(+e.target.value)} /></label>
         </div>
         {(strategy === "priority" || strategy === "deadline") && <p>Set hints in the table. Equal ranks share capacity fairly. Lower ranks can receive zero; deadlines are scheduling hints, not energy guarantees.</p>}
@@ -504,13 +514,14 @@ export function Smart(p: UI) {
         <p>Recalculates proposals every 10 seconds. Shadow mode never sends profiles. Simulator-only automatic dispatch requires explicit admin opt-in.</p>
         {policy.isError ? <p>Policy unavailable.</p> : <p>{policy.data?.enabled ? 'Enabled' : 'Disabled'} · Saved strategy: {policy.data?.strategy || 'fair'} · {policy.data?.dispatchState || 'Shadow'} · Last plan: {clock(policy.data?.plannedAt)}</p>}
         <div className="row">
+          <Button variant="legacy" size="native" disabled={!policy.data||policy.isError} onClick={loadSavedPolicy}>Load saved policy</Button>
           {policy.data?.simulationEnabled && p.user.role==='Admin' && <label><Input type="checkbox" checked={automatic} onChange={e=>setAutomatic(e.target.checked)}/> Enable simulator-only automatic dispatch</label>}
           <Button variant="legacy" size="native" disabled={!id || !valid || peakW > (site?.capacity_w || 0)} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:true,strategy,peakW,preferences,autoDispatch:automatic && !!policy.data?.simulationEnabled});await policy.refetch()}}>Save and enable policy</Button>
           <Button variant="legacy" size="native" disabled={!policy.data?.enabled} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:false,strategy:'fair',peakW:0,preferences:[]});await policy.refetch()}}>Disable</Button>
         </div>
         <Table cols={['Station','EVSE','Proposed power','On track']} rows={(policy.data?.plan || []).map((v:Row)=>[v.station,v.evse,kw(v.watts),v.onTrack==null?'—':v.onTrack?'Yes':'No'])}/>
         <h3>Session energy targets</h3>
-        <select value={targetSession} onChange={e=>setTargetSession(e.target.value)}><option value="">Select active session</option>{p.live.filter(v=>v.site===id&&!v.ended&&['Charging','Suspended'].includes(v.status)).map(v=><option key={v.station+'/'+v.id} value={JSON.stringify([v.station,v.id])}>{v.station} · {v.id}</option>)}</select>
+        <select aria-label="Active session for energy target" value={targetSession} onChange={e=>setTargetSession(e.target.value)}><option value="">Select active session</option>{p.live.filter(v=>v.site===id&&!v.ended&&['Charging','Suspended'].includes(v.status)).map(v=><option key={v.station+'/'+v.id} value={JSON.stringify([v.station,v.id])}>{v.station} · {v.id}</option>)}</select>
         <label>Target total kWh <Input type="number" min={0.001} value={targetKWh} onChange={e=>setTargetKWh(+e.target.value)}/></label>
         <label>Deadline <Input type="datetime-local" value={targetDeadline} onChange={e=>setTargetDeadline(e.target.value)}/></label>
         <Button variant="default" disabled={!targetSession||!targetDeadline||targetKWh<=0} onClick={async()=>{const [station,session]=JSON.parse(targetSession);await p.act('energy-targets',{station,id:session,targetWh:Math.round(targetKWh*1000),deadline:new Date(targetDeadline).toISOString()});await targets.refetch()}}>Save energy target</Button>
