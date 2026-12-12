@@ -1,0 +1,5 @@
+# Kafka secure transport
+
+The relay and projector support PLAINTEXT (isolated demo only), SSL, or SASL_SSL with SCRAM-SHA-512. TLS verifies the broker DNS name and trusted CA (system roots or KAFKA_CA_FILE); optional KAFKA_CERT_FILE/KAFKA_KEY_FILE enable client certificates in direct deployments. SASL_SSL requires KAFKA_SASL_USERNAME and KAFKA_SASL_PASSWORD. The application rejects authentication credentials in plaintext mode. Both producer and consumer receive the same security options.
+
+For Helm set kafkaSecurity.protocol=SASL_SSL, kafkaSecurity.saslSecret to an existing Secret with username/password, and optional kafkaSecurity.tlsSecret with ca.crt. Provision broker certificates, users, ACLs and topics separately. The current Helm integration mounts the CA only; client certificate mounts require a custom deployment. Configuration unit tests do not prove authenticated broker connectivity; test with your managed broker before public deployment.

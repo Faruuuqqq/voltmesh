@@ -80,6 +80,18 @@ spec:
             - {name: DISPATCH_RPC_CERT, value: "/rpc/tls.crt"}
             - {name: DISPATCH_RPC_KEY, value: "/rpc/tls.key"}
             {{- end }}
+            {{- if (or (eq $role "relay") (eq $role "projector")) }}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: {{ $root.Values.kafkaSecurity.protocol | quote }}}
+            {{- if $root.Values.kafkaSecurity.tlsSecret }}
+            - {name: KAFKA_CA_FILE, value: "/kafka-tls/ca.crt"}
+            {{- end }}
+            {{- if eq $root.Values.kafkaSecurity.protocol "SASL_SSL" }}
+            - name: KAFKA_SASL_USERNAME
+              valueFrom: {secretKeyRef: {name: {{ required "kafkaSecurity.saslSecret required" $root.Values.kafkaSecurity.saslSecret }}, key: username}}
+            - name: KAFKA_SASL_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $root.Values.kafkaSecurity.saslSecret }}, key: password}}
+            {{- end }}
+            {{- end }}
           startupProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 5, failureThreshold: 60}
           readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 5, timeoutSeconds: 3}
           livenessProbe: {httpGet: {path: /livez, port: http}, periodSeconds: 10}
@@ -90,6 +102,16 @@ spec:
           volumeMounts:
             - {name: rpc-tls, mountPath: /rpc, readOnly: true}
           {{- end }}
+          {{- if and (or (eq $role "relay") (eq $role "projector")) $root.Values.kafkaSecurity.tlsSecret }}
+          volumeMounts:
+            - {name: kafka-tls, mountPath: /kafka-tls, readOnly: true}
+          {{- end }}
+      {{- if and (or (eq $role "relay") (eq $role "projector")) $root.Values.kafkaSecurity.tlsSecret }}
+      volumes:
+        - name: kafka-tls
+          secret:
+            secretName: {{ $root.Values.kafkaSecurity.tlsSecret }}
+      {{- end }}
       {{- if and $root.Values.rpc.enabled $root.Values.rpc.mtls (or (eq $role "api") (eq $role "gateway")) }}
       volumes:
         - name: rpc-tls

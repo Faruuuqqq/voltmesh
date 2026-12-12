@@ -52,3 +52,7 @@ ingress:
 networkPolicy:
   enabled: false
   # External dependency traffic is explicitly unrestricted by this demo policy.
+kafkaSecurity:
+  protocol: PLAINTEXT
+  tlsSecret: ""
+  saslSecret: ""

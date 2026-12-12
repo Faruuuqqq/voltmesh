@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"log"
+ "os"
 	"strings"
 	"time"
  "go.opentelemetry.io/otel"
@@ -41,13 +42,15 @@ func StartMode(ctx context.Context, db *pgxpool.Pool, address, mode string) erro
 		return nil
 	}
 	servers := kgo.SeedBrokers(strings.Split(address, ",")...)
-	out, e := kgo.NewClient(servers, kgo.AllowAutoTopicCreation(), kgo.RecordDeliveryTimeout(10*time.Second))
+ security,err:=securityOptions(os.Getenv);if err!=nil{return err}
+ base:=append([]kgo.Opt{servers},security...)
+	out, e := kgo.NewClient(append(append([]kgo.Opt{},base...),kgo.AllowAutoTopicCreation(),kgo.RecordDeliveryTimeout(10*time.Second))...)
 	if e != nil {
 		return e
 	}
 	var in *kgo.Client
 	if mode != "relay" {
-		in, e = kgo.NewClient(servers, kgo.AllowAutoTopicCreation(), kgo.ConsumeTopics(topics...), kgo.ConsumerGroup("cg-projection-v1"), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
+		in, e = kgo.NewClient(append(append([]kgo.Opt{},base...),kgo.AllowAutoTopicCreation(),kgo.ConsumeTopics(topics...),kgo.ConsumerGroup("cg-projection-v1"),kgo.DisableAutoCommit(),kgo.BlockRebalanceOnPoll())...)
 		if e != nil {
 			out.Close()
 			return e
