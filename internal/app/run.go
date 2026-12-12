@@ -48,6 +48,7 @@ func Run(fixedRole string) {
 		}
 	}
 	s := csms.New(db)
+ s.RequireSessions=true
  stopTracing,err:=observability.Configure(ctx,config.Env("OTEL_EXPORTER_OTLP_ENDPOINT",""),role,s.Owner)
  if err!=nil {log.Fatal("tracing setup: ",err)}
  defer stopTracing()

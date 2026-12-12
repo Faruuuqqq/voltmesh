@@ -28,7 +28,7 @@ func (s *Server) protect(fn endpoint) http.HandlerFunc {
 			}
 		}
 		u, e := auth.Parse(raw, s.Key)
-		if e != nil {
+		if e != nil || !s.sessionValid(r.Context(),u) {
 			fail(w, 401, "Sign in again")
 			return
 		}
@@ -77,10 +77,9 @@ func (s *Server) Router() http.Handler {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Get("/auth/info", func(w http.ResponseWriter, r *http.Request) { send(w, 200, M{"demo": s.Demo}) })
 		r.Post("/auth/login", s.login)
-		r.Post("/auth/logout", func(w http.ResponseWriter, r *http.Request) {
-			http.SetCookie(w, &http.Cookie{Name: "cg_token", Path: "/", MaxAge: -1, HttpOnly: true})
-			send(w, 200, M{"ok": true})
-		})
+		r.Post("/auth/logout",s.logout)
+ r.Post("/auth/refresh",s.refresh)
+ r.Post("/stations/{id}/rotate-credential",s.protect(s.rotateCredential))
 		r.Get("/me", s.protect(func(w http.ResponseWriter, r *http.Request, u auth.User) { send(w, 200, u) }))
 		r.Get("/events/stream", s.protect(s.stream))
  r.Post("/energy-targets",s.protect(s.energyTarget))
@@ -112,13 +111,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, 401, "Invalid email or password")
 		return
 	}
-	tok, e := u.Sign(s.Key)
-	if e != nil {
-		fail(w, 500, "Cannot create session")
-		return
-	}
-	http.SetCookie(w, &http.Cookie{Name: "cg_token", Value: tok, Path: "/", MaxAge: 3600, HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteStrictMode})
-	send(w, 200, M{"user": u, "token": tok})
+	s.createSession(w,r,u)
 }
 
 // The SSE payload is an invalidation signal only. No cross-tenant data is broadcast.
@@ -128,6 +121,7 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, u auth.User) {
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
 	for time.Now().Before(u.ExpiresAt.Time) {
+ if !s.sessionValid(r.Context(),u){return}
 		if _, e := fmt.Fprintf(w, "data: %d\n\n", time.Now().Unix()); e != nil {
 			return
 		}

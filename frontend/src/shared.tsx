@@ -6,12 +6,20 @@ export type Device = Row & { id: string; units: Row[] }
 export const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 })
+let refreshing: Promise<boolean> | null = null
+function refreshSession(){
+  if (!refreshing) refreshing=fetch("/api/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.ok).catch(()=>false).finally(()=>{refreshing=null})
+  return refreshing
+}
 export async function api(path: string, body?: Row, method = body ? 'POST' : 'GET') {
-  const res = await fetch('/api/v1/' + path, {
+  const key=crypto.randomUUID()
+  const request=()=>fetch('/api/v1/' + path, {
     method,
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
     body: body ? JSON.stringify(body) : undefined,
   })
+  let res=await request()
+  if(res.status===401 && !path.startsWith('auth/') && await refreshSession()) res=await request()
   if (res.status === 401 && !path.startsWith('auth/') && path !== 'me')
     window.dispatchEvent(new Event('expired'))
   const data = await res.json()

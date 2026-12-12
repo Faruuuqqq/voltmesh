@@ -28,6 +28,7 @@ type Server struct {
 	DB                     *pgxpool.Pool
 	Limiter *coordination.Limiter
 	RedisFallback atomic.Int64
+ RequireSessions bool
  RPCFailures atomic.Int64
  RPCSuccess atomic.Int64
  RPCWakes atomic.Int64
