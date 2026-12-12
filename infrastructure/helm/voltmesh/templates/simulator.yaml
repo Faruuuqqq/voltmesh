@@ -1,0 +1,68 @@
+{{- if .Values.simulator.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-simulator
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      app.kubernetes.io/component: simulator
+  template:
+    metadata:
+      labels:
+        {{- include "voltmesh.labels" . | nindent 8 }}
+        app.kubernetes.io/component: simulator
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: simulator
+          image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/app/simulator"]
+          envFrom:
+            - secretRef: {name: {{ .Values.existingSecret }}}
+          env:
+            - {name: STATIONS, value: {{ .Values.config.stations | quote }}}
+            - {name: GATEWAY, value: {{ printf "ws://%s-gateway:8080/ocpp" .Release.Name | quote }}}
+            - {name: SIM_ADDRESS, value: ":8091"}
+            - {name: SIM_DB, value: "/data/fleet.db"}
+            - {name: METER_SECONDS, value: {{ .Values.config.meterSeconds | quote }}}
+            - {name: ACTIVE_PERCENT, value: {{ .Values.config.activePercent | quote }}}
+          ports:
+            - {name: http, containerPort: 8091}
+          readinessProbe: {tcpSocket: {port: http}, periodSeconds: 5}
+          resources: {{ toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "voltmesh.security" . | nindent 12 }}
+          volumeMounts: [{name: fleet, mountPath: /data}]
+      volumes:
+        - name: fleet
+          {{- if .Values.simulator.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ required "simulator.persistence.existingClaim required" .Values.simulator.persistence.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-simulator
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    app.kubernetes.io/component: simulator
+  ports: [{name: http, port: 8091, targetPort: http}]
+{{- end }}

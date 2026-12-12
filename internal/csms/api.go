@@ -60,7 +60,8 @@ func (s *Server) Router() http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	})
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+	r.Get("/livez",func(w http.ResponseWriter,r *http.Request){send(w,200,M{"ok":true})})
+ r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if s.DB.Ping(r.Context()) != nil {
 			fail(w, 503, "Database unavailable")
 			return

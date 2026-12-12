@@ -34,7 +34,10 @@ func Run(fixedRole string) {
 	default:
 		log.Fatal("invalid PROCESS_ROLE")
 	}
-	if role == "all" || role == "api" {
+	bootstrapOnly:=config.Env("BOOTSTRAP_ONLY","false")=="true"
+ skipBootstrap:=config.Env("SKIP_BOOTSTRAP","false")=="true"
+ if bootstrapOnly && (skipBootstrap || role!="api"){log.Fatal("bootstrap requires api role and cannot skip bootstrap")}
+ if (role == "all" || role == "api") && !skipBootstrap {
 		if e := database.Migrate(dsn); e != nil {
 			log.Fatal(e)
 		}
@@ -44,11 +47,12 @@ func Run(fixedRole string) {
 		log.Fatal(e)
 	}
 	defer db.Close()
-	if role == "all" || role == "api" {
+	if (role == "all" || role == "api") && !skipBootstrap && config.Env("SEED_DEMO","true")=="true" {
 		if e = storage.Seed(ctx, db, config.Num("STATIONS", 100, 1, 10000), config.Secret("DEVICE_SECRET"), config.Secret("DEMO_PASSWORD"), config.Env("HISTORY", "true") == "true"); e != nil {
 			log.Fatal(e)
 		}
 	}
+ if bootstrapOnly {log.Print("VoltMesh bootstrap complete");return}
 	s := csms.New(db)
  s.RequireSessions=true
  s.AutoSimulation=config.Env("AUTO_CHARGING_SIMULATION","false")=="true"

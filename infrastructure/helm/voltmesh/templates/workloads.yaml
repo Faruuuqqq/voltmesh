@@ -1,0 +1,85 @@
+{{- $root := . -}}
+{{- range $role := list "api" "gateway" "worker" "relay" "projector" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $root.Release.Name }}-{{ $role }}
+  labels:
+    {{- include "voltmesh.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+spec:
+  {{- if not (and (eq $role "gateway") $root.Values.gateway.autoscaling.enabled) }}
+  replicas: {{ (index $root.Values $role).replicas }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $root.Release.Name | quote }}
+      app.kubernetes.io/component: {{ $role }}
+  template:
+    metadata:
+      labels:
+        {{- include "voltmesh.labels" $root | nindent 8 }}
+        app.kubernetes.io/component: {{ $role }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      {{- with $root.Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $role }}
+          image: {{ printf "%s:%s" $root.Values.image.repository $root.Values.image.tag | quote }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          command: [{{ if eq $role "api" }}"/app/control-api"{{ else if eq $role "gateway" }}"/app/gateway"{{ else }}"/app/worker"{{ end }}]
+          ports:
+            - {name: http, containerPort: 8080}
+            {{- if and (eq $role "gateway") $root.Values.rpc.enabled }}
+            - {name: grpc, containerPort: 9091}
+            {{- end }}
+          envFrom:
+            - secretRef: {name: {{ $root.Values.existingSecret }}}
+          env:
+            {{- include "voltmesh.config" $root | nindent 12 }}
+            - name: SKIP_BOOTSTRAP
+              value: "true"
+            {{- if eq $role "worker" }}
+            - {name: KAFKA_ROLE, value: "off"}
+            {{- else if or (eq $role "relay") (eq $role "projector") }}
+            - {name: WORKER_SCHEDULER, value: "false"}
+            - {name: KAFKA_ROLE, value: {{ $role | quote }}}
+            {{- end }}
+            {{- if and $root.Values.rpc.enabled (eq $role "api") }}
+            - {name: DISPATCH_RPC_TARGETS, value: {{ printf "%s-gateway:9091" $root.Release.Name | quote }}}
+            {{- end }}
+            {{- if and $root.Values.rpc.enabled (eq $role "gateway") }}
+            - {name: DISPATCH_RPC_LISTEN, value: ":9091"}
+            {{- end }}
+            {{- if and $root.Values.rpc.enabled $root.Values.rpc.mtls (or (eq $role "api") (eq $role "gateway")) }}
+            - {name: DISPATCH_RPC_MTLS, value: "true"}
+            - {name: DISPATCH_RPC_CA, value: "/rpc/ca.crt"}
+            - {name: DISPATCH_RPC_CERT, value: "/rpc/tls.crt"}
+            - {name: DISPATCH_RPC_KEY, value: "/rpc/tls.key"}
+            {{- end }}
+          startupProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 5, failureThreshold: 60}
+          readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 5, timeoutSeconds: 3}
+          livenessProbe: {httpGet: {path: /livez, port: http}, periodSeconds: 10}
+          resources: {{ toYaml $root.Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "voltmesh.security" $root | nindent 12 }}
+          {{- if and $root.Values.rpc.enabled $root.Values.rpc.mtls (or (eq $role "api") (eq $role "gateway")) }}
+          volumeMounts:
+            - {name: rpc-tls, mountPath: /rpc, readOnly: true}
+          {{- end }}
+      {{- if and $root.Values.rpc.enabled $root.Values.rpc.mtls (or (eq $role "api") (eq $role "gateway")) }}
+      volumes:
+        - name: rpc-tls
+          secret:
+            secretName: {{ if eq $role "api" }}{{ required "rpc.apiSecret required" $root.Values.rpc.apiSecret }}{{ else }}{{ required "rpc.gatewaySecret required" $root.Values.rpc.gatewaySecret }}{{ end }}
+      {{- end }}
+{{- end }}
