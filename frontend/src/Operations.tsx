@@ -11,6 +11,7 @@ import {
   RadioTower,
   RotateCcw,
   Send,
+  Activity, Zap, PlugZap, AlertTriangle, List, LayoutGrid, X,
 } from 'lucide-react'
 import {
   UI,
@@ -29,6 +30,7 @@ import {
   money,
 } from './shared'
 import { Energy, KPIs } from './Overview'
+import { Metric, UtilizationBar } from './components/metrics'
 export function Sites(p: UI) {
   const { sites, go, site } = p
   return (
@@ -62,55 +64,54 @@ export function Sites(p: UI) {
   )
 }
 export function Stations(p: UI) {
-  const [q, search] = useState(''),
-    [state, filter] = useState('All statuses'),
-    [vendor, setVendor] = useState('All vendors')
-  const ds = p.devices.filter(
-    (d) =>
-      (state === 'All statuses' || state === status(d)) &&
-      (vendor === 'All vendors' || vendor === d.vendor) &&
-      [d.id, d.site_name, d.city, d.model, d.serial].join(' ').toLowerCase().includes(q.toLowerCase()),
-  )
-  return (
-    <Card className="panel">
-      <header className="toolbar">
-        <Filter q={q} set={search} placeholder="Search stations or sites" />
-        <Select
-          value={state}
-          set={filter}
-          items={[
-            'All statuses',
-            'Charging',
-            'Available',
-            'Offline',
-            'Reserved',
-            'Faulted',
-            'Unavailable',
-          ]}
-        />
-        <Select
-          value={vendor}
-          set={setVendor}
-          items={['All vendors', ...new Set(p.devices.map((d) => d.vendor))]}
-        />
-        <Export name="stations" rows={ds} />
+  const [q, search] = useState(''), [state, filter] = useState('All statuses'), [vendor, setVendor] = useState('All vendors')
+  const [view,setView]=useState<'table'|'cards'>('table')
+  const [order,setOrder]=useState('Station ID')
+  const [page,setPage]=useState(0)
+  const online=p.devices.filter(d=>d.online).length
+  const charging=p.devices.filter(d=>status(d)==='Charging').length
+  const ds = p.devices.filter(d=>
+      (state==='All statuses'||state===status(d)) &&
+      (vendor==='All vendors'||vendor===d.vendor) &&
+      [d.id,d.site_name,d.city,d.model,d.serial].join(' ').toLowerCase().includes(q.toLowerCase())
+    ).slice().sort((a,b)=>order==='Power demand'?
+      (b.online?b.units.reduce((s,u)=>s+u.power_w,0):0)-(a.online?a.units.reduce((s,u)=>s+u.power_w,0):0):
+      order==='Last seen'?Date.parse(b.last_seen||'1970-01-01')-Date.parse(a.last_seen||'1970-01-01'):a.id.localeCompare(b.id))
+  const offset=Math.min(page*12,Math.max(0,Math.floor((ds.length-1)/12)*12))
+  function clear(){search('');filter('All statuses');setVendor('All vendors');setOrder('Station ID');setPage(0)}
+  return <>
+    <div className="stats">
+      <Metric icon={RadioTower} label="Registered stations" value={num(p.devices.length)} detail="In selected scope"/>
+      <Metric icon={Activity} label="Online" value={num(online)} detail={num(100*online/Math.max(1,p.devices.length),1)+'% connected'}/>
+      <Metric icon={PlugZap} label="Charging" value={num(charging)} detail="Stations in charging status"/>
+      <Metric icon={AlertTriangle} label="Offline" value={num(p.devices.length-online)} detail="Connection unavailable"/>
+    </div>
+    <Card className="panel inventory">
+      <header className="inventory-heading"><div><h2>Station inventory</h2><p>{ds.length} of {p.devices.length} stations · {view==='table'?'Table':'Card'} view</p></div>
+        <div className="row"><div className="view-toggle" role="group" aria-label="Inventory view">
+          <Button aria-label="Table view" aria-pressed={view==='table'} onClick={()=>setView('table')}><List size={16}/></Button>
+          <Button aria-label="Card view" aria-pressed={view==='cards'} onClick={()=>setView('cards')}><LayoutGrid size={16}/></Button>
+        </div><Export name="stations" rows={ds}/></div>
       </header>
-      <Table
-        cols={['Station', 'Location', 'Vendor', 'Connection', 'Status', 'Live power', 'Last seen', '']}
-        rows={ds.map((d) => [
-          <b>{d.id}</b>,
-          d.site_name,
-          d.vendor,
-          <Badge v={d.online ? 'Online' : 'Offline'} />,
-          <Badge v={status(d)} />,
-          d.online ? kw(d.units.reduce((a, u) => a + u.power_w, 0)) : '—',
-          clock(d.last_seen, false),
-          <ChevronRight />,
-        ])}
-        onRow={(i) => p.go('station/' + ds[i].id)}
-      />
+      <div className="inventory-filters toolbar">
+        <Filter q={q} set={v=>{search(v);setPage(0)}} placeholder="Search stations or sites"/>
+        <Select value={state} set={v=>{filter(v);setPage(0)}} items={['All statuses','Charging','Available','Offline','Reserved','Faulted','Unavailable']}/>
+        <Select value={vendor} set={v=>{setVendor(v);setPage(0)}} items={['All vendors',...new Set(p.devices.map(d=>d.vendor))]}/>
+        <Select value={order} set={v=>{setOrder(v);setPage(0)}} items={['Station ID','Power demand','Last seen']}/>
+        {(q||state!=='All statuses'||vendor!=='All vendors'||order!=='Station ID')&&<Button onClick={clear}><X size={14}/> Clear filters</Button>}
+      </div>
+      {view==='table'?<Table key={[q,state,vendor,order].join('|')} cols={['Station','Location','Vendor','Connection','Status','Live power','Last seen','']}
+        rows={ds.map(d=>[<div className="station-cell"><b>{d.id}</b><small>{d.model} · {d.units.length} EVSEs</small></div>,d.site_name,d.vendor,<Badge v={d.online?'Online':'Offline'}/>,<Badge v={status(d)}/>,d.online?kw(d.units.reduce((a,u)=>a+u.power_w,0)):'—',clock(d.last_seen,false),<ChevronRight/>])}
+        onRow={i=>p.go('station/'+ds[i].id)} empty="No stations match these filters"/>:
+      <><div className="inventory-cards">{ds.slice(offset,offset+12).map(d=><div className="station-tile" key={d.id}>
+        <div className="pair"><RadioTower size={20}/><Badge v={status(d)}/></div><h3>{d.id}</h3><p>{d.site_name} · {d.model}</p>
+        <div className="pair"><span>Live power</span><b>{d.online?kw(d.units.reduce((a,u)=>a+u.power_w,0)):'Stale'}</b></div>
+        <div className="pair"><span>Ports</span><b>{d.units.length} EVSEs</b></div>
+        <Button onClick={()=>p.go('station/'+d.id)}>Station details <ArrowUpRight/></Button>
+      </div>)}</div>{!ds.length&&<div className="empty">No stations match these filters</div>}
+      {ds.length>12&&<div className="pager"><span>{offset+1}–{Math.min(offset+12,ds.length)} of {ds.length}</span><Button disabled={!offset} onClick={()=>setPage(offset/12-1)}>Previous</Button><Button disabled={offset+12>=ds.length} onClick={()=>setPage(offset/12+1)}>Next</Button></div>}</>}
     </Card>
-  )
+  </>
 }
 export function Station(p: UI & { id: string }) {
   const d = p.devices.find((s) => s.id === p.id)
@@ -123,6 +124,7 @@ export function Station(p: UI & { id: string }) {
         <ArrowLeft /> Station explorer
       </Button>
     )
+  const stationPower=d.units.reduce((a,u)=>a+Number(u.power_w||0),0)
   const command = (evse: number, action: string) =>
     p.act('stations/' + d.id + '/commands', { evse, action })
   return (
@@ -154,6 +156,7 @@ export function Station(p: UI & { id: string }) {
           Offline · Samples are stale. Active transactions remain open until the station reconnects.
         </div>
       )}
+      <div className="stats station-summary"><Metric icon={PlugZap} label="EVSEs" value={num(d.units.length)} detail="Configured ports"/><Metric icon={Activity} label="Active sessions" value={num(d.units.filter(u=>u.session).length)} detail="Reported sessions"/><Metric icon={Zap} label="Live power" value={d.online?kw(stationPower):"Stale"} detail="Combined EVSE demand"/><Metric icon={RadioTower} label="Connection" value={d.online?"Online":"Offline"} detail={clock(d.last_seen,false)}/></div>
       <div className="units">
         {d.units.map((u) => (
           <Card className="panel unit" key={u.evse}>
@@ -165,7 +168,7 @@ export function Station(p: UI & { id: string }) {
             </header>
             <div className="numbers">
               <div>
-                <small>Live power</small>
+                <small>{d.online?"Live power":"Last reported power"}</small>
                 <b>{kw(u.power_w)}</b>
               </div>
               <div>
@@ -177,6 +180,7 @@ export function Station(p: UI & { id: string }) {
                 <b>{kw(u.applied_w ?? u.max_w)}</b>
               </div>
             </div>
+            <div className="unit-load"><UtilizationBar value={u.power_w} max={u.applied_w??u.max_w} label={d.online?"Power vs applied limit":"Last reported vs applied limit"}/></div>
             <div className="row actions">
               {allow && (
                 <>
@@ -418,9 +422,12 @@ export function Smart(p: UI) {
     ...(preference(v).deadline ? { deadline: new Date(preference(v).deadline!).toISOString() } : {}),
   }))
   const total = plan.reduce((a, b) => a + b, 0)
+  const manual=strategy!=="energy"
+  const effectiveCap=valid?Math.min(capW,peakW||capW):0
   return (
     <>
-      <Card className="panel block">
+      <Card className="panel block planning-panel">
+        <div className="section-intro"><small>01 / MANUAL PLANNING</small><h2>Configure power allocation</h2><p>Preview allocation before sending profiles to virtual devices.</p></div>
         <div className="row spread">
           <Select
             value={id}
@@ -471,7 +478,7 @@ export function Smart(p: UI) {
           <Select value={strategy} set={setStrategy} items={[["fair", "Max-min fairness"], ["priority", "Priority first"], ["deadline", "Earliest deadline first"], ["energy", "Energy target (shadow)"]]} />
           <label>Peak cap (kW, 0 = off) <Input type="number" className="narrow" min={0} max={cap} value={peak} onChange={(e) => setPeak(+e.target.value)} /></label>
         </div>
-        {strategy !== 'fair' && <p>Set hints in the table. Equal ranks share capacity fairly. Lower ranks can receive zero; deadlines are scheduling hints, not energy guarantees.</p>}
+        {(strategy === "priority" || strategy === "deadline") && <p>Set hints in the table. Equal ranks share capacity fairly. Lower ranks can receive zero; deadlines are scheduling hints, not energy guarantees.</p>}
         {!valid && <p>Enter a valid site limit and a peak cap no greater than the site limit.</p>}
         <div className="numbers">
           <div>
@@ -480,16 +487,17 @@ export function Smart(p: UI) {
           </div>
           <div>
             <small>Proposed allocation</small>
-            <b>{kw(total)}</b>
+            <b>{manual?kw(total):"Shadow plan"}</b>
           </div>
           <div>
             <small>Remaining</small>
-            <b>{kw((valid ? Math.min(capW, peakW || capW) : 0) - total)}</b>
+            <b>{manual?kw(effectiveCap-total):"—"}</b>
           </div>
         </div>
+        {manual&&<UtilizationBar value={total} max={effectiveCap} label="Proposed allocation vs effective cap"/>}
       </Card>
-      {['Admin','Operator','Manager'].includes(p.user.role) && <Card className="panel block">
-        <header><h2>Automatic charging · policy engine</h2></header>
+      {['Admin','Operator','Manager'].includes(p.user.role) && <Card className="panel block policy-panel">
+        <div className="section-intro"><small>02 / PERSISTENT POLICY</small><h2>Automatic charging · policy engine</h2></div>
         <p>Recalculates proposals every 10 seconds. Shadow mode never sends profiles. Simulator-only automatic dispatch requires explicit admin opt-in.</p>
         {policy.isError ? <p>Policy unavailable.</p> : <p>{policy.data?.enabled ? 'Enabled' : 'Disabled'} · Saved strategy: {policy.data?.strategy || 'fair'} · {policy.data?.dispatchState || 'Shadow'} · Last plan: {clock(policy.data?.plannedAt)}</p>}
         <div className="row">
@@ -511,14 +519,14 @@ export function Smart(p: UI) {
           <span>{units.length} EVSEs</span>
         </header>
         <Table
-          cols={['Station', 'EVSE', 'Rated', ...(strategy === 'fair' ? [] : [strategy === 'priority' ? 'Priority (0–100)' : 'Deadline (local time)']), 'Proposed', 'Applied', 'Command', 'Live']}
+          cols={['Station', 'EVSE', 'Rated', ...((strategy === 'priority' || strategy === 'deadline') ? [strategy === 'priority' ? 'Priority (0–100)' : 'Deadline (local time)'] : []), 'Proposed', 'Applied', 'Command', 'Live']}
           rows={units.map((v, i) => [
             <b>{v.station}</b>,
             v.evse,
             kw(v.max_w),
             ...(strategy === 'priority' ? [<Input aria-label={`Priority ${hintKey(v)}`} type="number" className="narrow" min={0} max={100} value={preference(v).priority || 0} onChange={(e) => setHints((old) => ({ ...old, [hintKey(v)]: { ...old[hintKey(v)], priority: Math.max(0, Math.min(100, Math.round(+e.target.value))) } }))} />]
               : strategy === 'deadline' ? [<Input aria-label={`Deadline ${hintKey(v)}`} type="datetime-local" value={preference(v).deadline || ''} onChange={(e) => setHints((old) => ({ ...old, [hintKey(v)]: { ...old[hintKey(v)], deadline: e.target.value } }))} />] : []),
-            <b>{kw(plan[i])}</b>,
+            <b>{manual?kw(plan[i]):"—"}</b>,
             v.applied_w == null ? 'Default' : kw(v.applied_w),
             <Badge
               v={cmd.find((c) => c.station === v.station && v.evse === c.evse)?.status || 'Default'}
@@ -549,7 +557,7 @@ export function Analytics(p: UI) {
               s.connected,
               kw(s.watts),
               kw(s.capacity_w),
-              num((100 * s.watts) / s.capacity_w, 1) + '%',
+              <UtilizationBar value={s.watts} max={s.capacity_w} label="Capacity" compact/>,
             ])}
         />
       </Card>

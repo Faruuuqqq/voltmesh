@@ -63,3 +63,35 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 @media(max-width:820px){.pagetitle{align-items:flex-start}.heading-copy h1{font-size:25px}.capacity-row{grid-template-columns:1fr minmax(120px,1fr);gap:10px}.capacity-track{grid-row:2;grid-column:1/-1}.capacity-list{padding-inline:16px}.capacity-values{grid-column:2;grid-row:1}.connection-strip .simulation-label{margin-left:0}}
 @media(max-width:550px){.heading-copy p{font-size:12px}.pagetitle .live{margin-top:12px}.connection-strip{gap:8px 12px}.stats section{padding:14px 12px}.capacity-name b,.capacity-values b{font-size:11px}.capacity-name small,.capacity-values small{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Fleet workflows */
+.metric .stathead span{background:#e6f3ef;color:var(--primary)}
+.inventory-heading{gap:16px;flex-wrap:wrap}
+.inventory-heading p{margin-top:4px}
+.inventory-filters{display:flex;padding:0 22px 18px;gap:8px;align-items:center}
+.inventory-filters .filter{flex:1;min-width:min(210px,100%)}
+.view-toggle{display:flex;border:1px solid var(--line);border-radius:8px;padding:3px;gap:2px}
+.view-toggle button{border:0;min-height:30px;height:30px;width:34px;padding:0}
+.view-toggle button[aria-pressed=true]{background:#dff3ec;color:var(--primary)}
+.station-cell small{margin-top:4px;font-size:11px}
+.inventory-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px;padding:0 22px 20px}
+.station-tile{padding:16px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:12px;background:var(--surface)}
+.station-tile h3{font-size:15px;margin:0;color:var(--ink)}
+.station-tile p{margin-top:-8px}
+.station-tile>.pair:first-child>svg{color:var(--primary)}
+.station-tile button{margin-top:auto;width:100%}
+.unit-load{padding:0 22px 18px}
+.utilization{display:grid;gap:8px;margin-top:12px;min-width:0}
+.utilization-compact{min-width:120px;margin:0}
+.utilization .pair{gap:8px;font-size:11px}
+.utilization .pair b{font-variant-numeric:tabular-nums;color:var(--ink)}
+.section-intro{margin-bottom:18px}
+.section-intro small{color:var(--primary);font-weight:650;font-size:10px;letter-spacing:.9px;margin-bottom:7px}
+.section-intro h2{font-size:19px}
+.section-intro p{margin:5px 0 0}
+.planning-panel>.row{flex-wrap:wrap}
+.planning-panel input[type=range]{flex:1;min-width:120px}
+.policy-panel>.row{flex-wrap:wrap}
+.policy-panel>label{margin:12px 0}
+.policy-panel h3{font-size:14px;margin-top:24px}
+@media(max-width:550px){.inventory-filters{padding-inline:14px}.inventory-cards{padding-inline:14px}.inventory-heading .row{flex-wrap:wrap}.station-summary strong{font-size:19px}.utilization .pair{flex-wrap:wrap}}
