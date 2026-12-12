@@ -246,6 +246,7 @@ export function Station(p: UI & { id: string }) {
 export function Sessions(p: UI & { billing?: boolean }) {
   const [q, set] = useState('')
   const bill = p.billing
+  const discrepancies = useData('billing-discrepancies?site=' + p.site, !!bill)
   const { data = [] } = useData('billing?site=' + p.site, !!bill)
   const rows = (bill ? data : p.live).filter((v) =>
     (v.station + ' ' + v.id + ' ' + v.site_name).toLowerCase().includes(q.toLowerCase()),
@@ -263,6 +264,12 @@ export function Sessions(p: UI & { billing?: boolean }) {
           review.
         </div>
       )}
+      {bill && <div className="block">
+        <h2>Billing reconciliation · read only</h2>
+        {discrepancies.isError ? <p>Reconciliation unavailable.</p> : discrepancies.isLoading ? <p>Checking ledger…</p> :
+          <><p>{discrepancies.data?.length || 0} discrepancies shown (max 500). No billing records are changed.</p>
+          <Table cols={['Station','Transaction','Billed','Expected']} rows={(discrepancies.data || []).map(v=>[v.station,v.id,v.billed_cost == null ? 'Missing' : money(v.billed_cost),money(v.expected_cost)])}/></>}
+        </div>}
       <Table
         cols={[
           'Station',
@@ -369,6 +376,7 @@ export function Smart(p: UI) {
   const [peak, setPeak] = useState(0)
   const [hints, setHints] = useState<Record<string, { priority?: number; deadline?: string }>>({})
   const { data: cmd = [] } = useData('commands?action=SetChargingProfile&site=' + id)
+  const policy = useData<Row>('sites/' + id + '/charging-policy', !!id && ['Admin','Operator','Manager'].includes(p.user.role))
   const units = p.devices
     .filter((d) => d.site === id)
     .flatMap((d) => d.units.map((v) => ({ ...v, station: d.id, online: d.online }) as Row))
@@ -463,6 +471,16 @@ export function Smart(p: UI) {
           </div>
         </div>
       </section>
+      {['Admin','Operator','Manager'].includes(p.user.role) && <section className="panel block">
+        <header><h2>Automatic charging · shadow mode</h2></header>
+        <p>Recalculates proposals for connected, active EVSEs every 10 seconds. Does not send profiles or change the configured site capacity.</p>
+        {policy.isError ? <p>Policy unavailable.</p> : <p>{policy.data?.enabled ? 'Enabled' : 'Disabled'} · Saved strategy: {policy.data?.strategy || 'fair'} · Last plan: {clock(policy.data?.plannedAt)}</p>}
+        <div className="row">
+          <button disabled={!id || !valid || peakW > (site?.capacity_w || 0)} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:true,strategy,peakW,preferences});await policy.refetch()}}>Save and enable shadow policy</button>
+          <button disabled={!policy.data?.enabled} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:false,strategy:'fair',peakW:0,preferences:[]});await policy.refetch()}}>Disable</button>
+        </div>
+        <Table cols={['Station','EVSE','Proposed power']} rows={(policy.data?.plan || []).map((v:Row)=>[v.station,v.evse,kw(v.watts)])}/>
+      </section>}
       <section className="panel">
         <header>
           <h2>Power allocation</h2>

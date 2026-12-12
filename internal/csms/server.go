@@ -131,6 +131,7 @@ func (s *Server) Run(ctx context.Context) {
 	if s.Role == "all" || s.Role == "worker" {
 		go s.worker(ctx)
 		go s.MaintainTelemetry(ctx)
+		go s.runPolicies(ctx)
 	}
 	if s.Role == "all" || s.Role == "gateway" {
 		go s.dispatchLoop(ctx)

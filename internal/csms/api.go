@@ -83,7 +83,9 @@ func (s *Server) Router() http.Handler {
 		})
 		r.Get("/me", s.protect(func(w http.ResponseWriter, r *http.Request, u auth.User) { send(w, 200, u) }))
 		r.Get("/events/stream", s.protect(s.stream))
-		for _, p := range []string{"sites", "sites/{id}/power", "stations", "stations/{id}", "stations/{id}/telemetry", "sessions", "sessions/{id}", "commands", "commands/{id}", "reservations", "incidents", "incidents/{id}/actions", "billing", "audit-logs", "events", "analytics", "members"} {
+		r.Get("/sites/{id}/charging-policy", s.protect(s.chargingPolicy))
+		r.Post("/sites/{id}/charging-policy", s.protect(s.chargingPolicy))
+		for _, p := range []string{"sites", "sites/{id}/power", "stations", "stations/{id}", "stations/{id}/telemetry", "sessions", "sessions/{id}", "commands", "commands/{id}", "reservations", "incidents", "incidents/{id}/actions", "billing", "billing-discrepancies", "audit-logs", "events", "analytics", "members"} {
 			r.Get("/"+p, s.protect(s.read))
 		}
 		for _, p := range []string{"sites", "stations", "stations/{id}/commands", "sites/{id}/charging-plan", "reservations", "simulation", "members"} {
@@ -202,6 +204,9 @@ func (s *Server) read(w http.ResponseWriter, r *http.Request, u auth.User) {
 			q += " AND x.ended IS NULL AND x.status!='Ended'"
 		}
 		q += " ORDER BY x.ended IS NULL DESC,coalesce(x.ended,x.started) DESC LIMIT 3000"
+	case "billing-discrepancies":
+		if !allowed(u, "Finance", "Operator", "Manager") { deny(w); return }
+		q = "SELECT x.*,f.site_name,f.site FROM billing_discrepancies x JOIN fleet f ON f.id=x.station ORDER BY x.station,x.id LIMIT 500"
 	case "reservations":
 		q = "SELECT x.*,f.site_name FROM reservations x JOIN fleet f ON f.id=x.station"
 		if u.Role == "Driver" {
