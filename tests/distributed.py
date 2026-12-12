@@ -31,6 +31,7 @@ def kafka_recovery(station):
 
 def redis_recovery():
     # Successful authenticated writes use the shared limiter.
+    e2e.login('admin')
     before = run('exec', '-T', 'redis', 'redis-cli', 'DBSIZE')
     assert int(before) > 0, 'Redis was not used'
     run('stop', 'redis')
