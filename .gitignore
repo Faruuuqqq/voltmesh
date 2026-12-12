@@ -14,3 +14,10 @@ backups/
 *.dump
 
 /certs/
+
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+/infrastructure/terraform/environment.yaml
