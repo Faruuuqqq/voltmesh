@@ -43,6 +43,7 @@ jobs:
       - run: curl --retry 40 --retry-all-errors --retry-delay 3 --max-time 5 -fsS http://127.0.0.1:8080/healthz
       - run: python3 tests/e2e.py
       - run: python3 tests/session_security.py
+      - run: python3 tests/pagination_smoke.py
       - run: bash scripts/backup.sh backups/ci.dump && bash scripts/restore-check.sh backups/ci.dump
       - if: failure()
         run: docker compose logs --tail=100

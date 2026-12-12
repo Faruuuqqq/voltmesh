@@ -25,3 +25,5 @@ backups/
 /benchmark-results/
 
 /.env.private-demo
+
+/browser-artifacts/

@@ -32,6 +32,7 @@ import {
 import '@fontsource-variable/inter/index.css'
 import './style.css'
 import './tailwind.css'
+import './console.css'
 import { Button } from './components/ui/button'
 import { UI, Brand, Select, api, Row, Device, client, useData, Export } from './shared'
 import { Overview } from './Overview'
@@ -67,6 +68,22 @@ const menu = [
     ],
   ],
 ] as const
+const pageDescription: Record<string,string> = {
+ overview:'Monitor fleet availability, energy demand and operational incidents.',
+ sites:'Manage charging locations and their available power capacity.',
+ stations:'Find, filter and manage individual charging stations.',
+ station:'Inspect live telemetry, EVSE status and remote commands.',
+ sessions:'Follow active charging sessions and delivered energy.',
+ reservations:'Manage booking windows and connector availability.',
+ smart:'Plan and balance charging demand against site limits.',
+ analytics:'Explore delivered energy and historical trends.',
+ billing:'Review simulated transactions and billing adjustments.',
+ incidents:'Investigate and resolve operational exceptions.',
+ events:'Inspect protocol events and command acknowledgements.',
+ lab:'Simulate virtual device and network conditions.',
+ 'audit-logs':'Review recorded administrative actions.',
+ members:'Manage organization membership and access.'
+}
 const access: Record<string, string[]> = {
   Driver: ['stations', 'reservations', 'sessions'],
   Finance: ['overview', 'sites', 'stations', 'analytics', 'billing'],
@@ -199,8 +216,8 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
   const single = ['station', 'lab', 'members'].includes(page)
   const site = single ? '' : page === 'stations' && id ? id : scope
   const q = 'site=' + encodeURIComponent(site)
-  const { data: all = [], isLoading, error } = useData<Device[]>('stations')
-  const { data: sites = [] } = useData('sites')
+  const { data: all = [], isLoading, error, dataUpdatedAt, refetch } = useData<Device[]>('stations')
+  const { data: sites = [], isLoading: sitesLoading, error: sitesError } = useData('sites')
   const { data: live = [] } = useData(
     'sessions?live=1&' + q,
     can('sessions') || page === 'overview' || page === 'analytics',
@@ -226,15 +243,27 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
     window.addEventListener('hashchange', change)
     window.addEventListener('keydown', key)
     const feed = new EventSource('/api/v1/events/stream')
+    let connected=false, lastFleet=0
+    const refresh = () => {
+      const now=Date.now(), includeFleet=now-lastFleet>=5000
+      if(includeFleet)lastFleet=now
+      void client.invalidateQueries({
+        queryKey:['live'],
+        predicate:query=>includeFleet||!['stations','sites'].includes(String(query.queryKey[1]))
+      },{cancelRefetch:false})
+    }
     feed.onmessage = () => {
+      connected=true
       setStream(true)
-      client.invalidateQueries({ queryKey: ['live'] })
+      refresh()
     }
     feed.onerror = () => {
+      connected=false
       setStream(false)
-      client.invalidateQueries({ queryKey: ['live'] })
     }
+    const fallback=window.setInterval(()=>{if(!connected)refresh()},10000)
     return () => {
+      window.clearInterval(fallback)
       feed.close()
       window.removeEventListener('hashchange', change)
       window.removeEventListener('keydown', key)
@@ -291,9 +320,10 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
   return (
     <div className={'app ' + (nav ? 'navopen' : '')}>
       {nav && <div className="shade" onClick={() => setNav(false)} />}
-      <aside>
+      <aside aria-label="Workspace navigation">
         <Brand />
-        <nav>
+        <div className="workspace-label"><span className="workspace-mark"><Building2 size={17}/></span><div><b>{user.org === 'NUSA' ? 'Nusantara EV' : user.org}</b><small>Operations workspace</small></div></div>
+        <nav aria-label="Console pages">
           {menu.map(
             ([group, items]) =>
               items.some(([k]) => can(k)) && (
@@ -307,6 +337,7 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
                           className={
                             (k === (page === 'station' ? 'stations' : page) ? 'sel ' : '') + 'nav-' + k
                           }
+                          aria-current={k === (page === 'station' ? 'stations' : page) ? 'page' : undefined}
                           href={'#' + k}
                           onClick={() => {
                             setNav(false)
@@ -344,7 +375,7 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
           <Button variant="legacy" size="native" className="search" onClick={() => open('find')} aria-label="Search stations">
             <Search />
             <span>Search stations</span>
-            <kbd>⌘ K</kbd>
+            <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
           </Button>
           {can('incidents') && (
             <Button variant="legacy" size="native" aria-label="Incidents" className="icon bell" onClick={() => go('incidents')}>
@@ -352,7 +383,7 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
               {active > 0 && <i />}
             </Button>
           )}
-          <Button variant="legacy" size="native" className="avatar" onClick={() => setProfile(!profile)}>
+          <Button variant="legacy" size="native" className="avatar" aria-label="Account menu" aria-expanded={profile} onClick={() => setProfile(!profile)}>
             <span>
               {user.name
                 .split(' ')
@@ -387,11 +418,11 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
                   <ArrowLeft />
                 </Button>
               )}
-              <h1>{page === 'overview' ? 'Network overview' : title || id}</h1>
+              <div className="heading-copy"><small className="page-kicker">{page === 'overview' ? 'NETWORK OPERATIONS' : 'WORKSPACE'}</small><h1>{page === 'overview' ? 'Network overview' : title || id}</h1><p>{pageDescription[page]}</p></div>
               {page === 'overview' && (
                 <span className="live">
                   <i className={stream ? 'pulse' : 'off'} />
-                  {stream ? 'Live' : 'Syncing'}
+                  {stream ? 'Live' : 'Polling'}
                 </span>
               )}
             </div>
@@ -433,10 +464,13 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
               )}
             </div>
           </div>
-          {error ? (
-            <div className="warn">Unable to load the network. Retrying automatically.</div>
-          ) : isLoading || !sites.length ? (
-            <p>Connecting to network…</p>
+          <div className="connection-strip" role="status"><span><i className={stream ? 'pulse' : 'off'}/>{stream ? 'Live event stream' : 'Fallback polling'}</span><span>{dataUpdatedAt ? 'Fleet updated '+new Date(dataUpdatedAt).toLocaleTimeString('en-GB',{timeZone:'Asia/Jakarta'})+' WIB' : 'Waiting for fleet data'}</span><span className="simulation-label">Virtual network</span></div>
+          {error || sitesError ? (
+            <div className="panel network-empty" role="alert"><AlertCircle size={28}/><h2>Unable to refresh network</h2><p>Check the service connection, then try again.</p><Button variant="default" onClick={()=>{void refetch();void client.invalidateQueries({queryKey:['live','sites']})}}>Retry connection</Button></div>
+          ) : isLoading || sitesLoading ? (
+            <div className="network-loading" aria-busy="true" aria-label="Loading network"><div className="stats">{[1,2,3,4].map(n=><div key={n} className="panel skeleton-card"><span/><span/><span/></div>)}</div><div className="panel skeleton-chart"/></div>
+          ) : !sites.length && page !== 'sites' && page !== 'members' ? (
+            <div className="panel network-empty"><MapPin size={30}/><h2>No charging sites yet</h2><p>{user.role==='Admin'?'Create your first charging site to begin provisioning virtual stations.':'No charging sites are available in your access scope.'}</p>{user.role==='Admin'&&<Button variant="default" onClick={()=>open('site')}><Plus/> Add charging site</Button>}</div>
           ) : (
             pages[page] || <Explorer key={page} mode={page} {...props} />
           )}

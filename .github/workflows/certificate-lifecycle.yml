@@ -1,0 +1,32 @@
+name: Certificate lifecycle verification
+on:
+  push:
+    branches: ['perf/scale-and-cert-lifecycle']
+    paths: ['.github/workflows/certificate-lifecycle.yml', 'scripts/cert-manager-smoke.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cert-manager:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - uses: helm/kind-action@v1.12.0
+        with:
+          cluster_name: voltmesh-ci
+      - run: helm repo add jetstack https://charts.jetstack.io
+      - run: helm repo update
+      - run: helm upgrade --install cert-manager jetstack/cert-manager --version v1.17.2 -n cert-manager --create-namespace --set crds.enabled=true --wait --timeout 5m
+      - run: docker build -t voltmesh:dev .
+      - run: kind load docker-image voltmesh:dev --name voltmesh-ci
+      - run: bash scripts/k8s-demo.sh
+      - run: bash scripts/cert-manager-smoke.sh
+      - if: failure()
+        run: |
+          kubectl -n voltmesh-demo get pods,certificate,issuer
+          kubectl -n voltmesh-demo get events --sort-by=.lastTimestamp
+          kubectl -n cert-manager logs deployment/cert-manager --tail=100 || true

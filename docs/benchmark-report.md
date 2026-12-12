@@ -44,3 +44,14 @@ All sampled station counts were maintained. Projection rate reached 556.421 even
 - [2000 station summary](../benchmarks/results/fleet-2000-a54ed2f-summary.json)
 
 Historical V1 results in [benchmarks/README.md](../benchmarks/README.md) use different software and test conditions, including disabled Kafka at 1,000 stations. They are not directly comparable.
+
+## Sustained fleet tests — 12 December 2026
+
+Both jobs passed on commit `b6971a5` in [run 48962851900](https://github.com/Faruuuqqq/voltmesh/actions/runs/48962851900). Distributed Compose with Kafka, 4 logical CPUs, meter interval 5s, no synthetic history. Nominal durations 30 minutes and two hours; the actual first-to-last sample spans are below. API benchmark ran afterward, not concurrently. Sampled minimum online does not prove uninterrupted connectivity between samples.
+
+| Stations | Sample span (s) | Minimum online | Transaction events/s | Projected events/s | Peak outbox | API req/s | p95 ms | HTTP errors |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1000 | 1783.901 | 1000 | 236.914 | 271.219 | 246 | 67.947 | 324.743 | 0 |
+| 500 | 7169.596 | 500 | 118.407 | 135.112 | 296 | 208.746 | 75.793 | 0 |
+
+Log-derived summaries: [1,000 stations](../benchmarks/results/soak-1000-b6971a5-summary.json), [500 stations](../benchmarks/results/soak-500-b6971a5-summary.json). Raw sampled resource metrics remain in the workflow artifacts. No controlled production capacity guarantee.
