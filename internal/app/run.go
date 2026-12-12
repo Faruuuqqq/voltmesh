@@ -52,7 +52,13 @@ func Run(fixedRole string) {
 			log.Fatal(e)
 		}
 	}
- if bootstrapOnly {log.Print("VoltMesh bootstrap complete");return}
+ if bootstrapOnly {
+  if email:=config.Env("BOOTSTRAP_ADMIN_EMAIL","");email!=""{
+   if config.Env("SEED_DEMO","true")=="true"{log.Fatal("initial administrator cannot be combined with demo seeding")}
+   if err:=storage.BootstrapAdmin(ctx,db,config.Env("BOOTSTRAP_ORG_ID",""),config.Env("BOOTSTRAP_ORG_NAME",""),email,config.Secret("BOOTSTRAP_ADMIN_PASSWORD"));err!=nil{log.Fatal(err)}
+  }
+  log.Print("VoltMesh bootstrap complete");return
+ }
 	s := csms.New(db)
  s.RequireSessions=true
  s.SecureCookies=config.Env("COOKIE_SECURE","false")=="true"
@@ -84,8 +90,10 @@ func Run(fixedRole string) {
 		s.Limiter=limiter
 	}
 	s.Role = role
-	s.Key = []byte(config.Secret("JWT_SECRET"))
-	s.SimKey = config.Secret("SIM_KEY")
+	if role=="all"||role=="api"{
+ s.Key = []byte(config.Secret("JWT_SECRET"))
+ s.SimKey = config.Secret("SIM_KEY")
+ }
 	s.SimURL = config.Env("SIM_URL", "http://127.0.0.1:8091")
 	s.WebDir = config.Env("WEB_DIR", "frontend/dist")
 	s.Demo = config.Env("DEMO_PASSWORD", "") == "ChargeGrid-Demo!"

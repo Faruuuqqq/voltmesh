@@ -42,9 +42,23 @@ spec:
             {{- if and (eq $role "gateway") $root.Values.rpc.enabled }}
             - {name: grpc, containerPort: 9091}
             {{- end }}
-          envFrom:
-            - secretRef: {name: {{ $root.Values.existingSecret }}}
           env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: {{ $root.Values.existingSecret }}, key: DATABASE_URL}}
+            {{- if eq $role "api" }}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: {{ $root.Values.existingSecret }}, key: JWT_SECRET}}
+            - name: SIM_KEY
+              valueFrom: {secretKeyRef: {name: {{ $root.Values.existingSecret }}, key: SIM_KEY}}
+            {{- if $root.Values.config.seedDemo }}
+            - name: DEMO_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $root.Values.existingSecret }}, key: DEMO_PASSWORD}}
+            {{- end }}
+            {{- end }}
+            {{- if and $root.Values.rpc.enabled (or (eq $role "api") (eq $role "gateway")) }}
+            - name: DISPATCH_RPC_SECRET
+              valueFrom: {secretKeyRef: {name: {{ $root.Values.existingSecret }}, key: DISPATCH_RPC_SECRET}}
+            {{- end }}
             {{- include "voltmesh.config" $root | nindent 12 }}
             - name: SKIP_BOOTSTRAP
               value: "true"

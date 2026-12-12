@@ -31,9 +31,19 @@ spec:
           image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["/app/control-api"]
+          {{- if .Values.bootstrapAdminSecret }}
           envFrom:
-            - secretRef: {name: {{ required "existingSecret is required" .Values.existingSecret }}}
+            - secretRef: {name: {{ .Values.bootstrapAdminSecret }}}
+          {{- end }}
           env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: {{ required "existingSecret is required" .Values.existingSecret }}, key: DATABASE_URL}}
+            {{- if .Values.config.seedDemo }}
+            - name: DEVICE_SECRET
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: DEVICE_SECRET}}
+            - name: DEMO_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: DEMO_PASSWORD}}
+            {{- end }}
             {{- include "voltmesh.config" . | nindent 12 }}
             - name: BOOTSTRAP_ONLY
               value: "true"

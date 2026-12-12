@@ -15,3 +15,6 @@ kubectl -n voltmesh-demo port-forward svc/voltmesh-api 8080:8080
 ```
 
 The script refuses non-kind contexts and creates random secrets. Demo password is the existing documented local demo password unless overridden. PostgreSQL/Kafka/Redis deployments are disposable and have no PVCs; never store valuable data here. Use a separate terminal for `python3 tests/kubernetes_smoke.py`. Delete the isolated cluster with `kind delete cluster --name voltmesh` when finished. The CI smoke test checks readiness, fleet connectivity, a gateway pod replacement and scaling API to two replicas. It is not a full cloud or HPA load test.
+## Initial non-demo administrator
+
+For a fresh non-demo installation, provision a separate Secret containing BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD, BOOTSTRAP_ORG_ID and BOOTSTRAP_ORG_NAME and set bootstrapAdminSecret to its name. The bootstrap hook creates the first tenant/admin without synthetic data; it never overwrites existing credentials or adds a new admin when users already exist. Remove the bootstrap secret reference after successful initialization. Workloads receive only their role-specific runtime secret keys. Database URL remains shared because all backend roles access the durable queue and projections; finer database role isolation remains future work.

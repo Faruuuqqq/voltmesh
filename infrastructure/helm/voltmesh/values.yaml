@@ -3,6 +3,7 @@ image:
   tag: dev
   pullPolicy: IfNotPresent
 existingSecret: voltmesh-runtime
+bootstrapAdminSecret: ""
 imagePullSecrets: []
 config:
   kafkaBrokers: kafka:9092
