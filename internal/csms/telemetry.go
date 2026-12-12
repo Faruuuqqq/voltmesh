@@ -14,7 +14,7 @@ import (
 func storeTelemetry(ctx context.Context, tx pgx.Tx, station string, evse int, at time.Time, wh *int64, watts int) error {
  _, err := tx.Exec(ctx, `WITH fresh AS (
  INSERT INTO telemetry_samples(station,evse,sample_at,meter_wh,power_w)
- SELECT $1,$2,$3,$4,$5 WHERE $3>=now()-interval '30 days'
+ SELECT $1,$2,$3::timestamptz,$4,$5 WHERE $3::timestamptz>=now()-interval '30 days' AND $3::timestamptz<=now()+interval '5 minutes'
  ON CONFLICT DO NOTHING RETURNING station,evse,sample_at,power_w
  )
  INSERT INTO telemetry_hourly(station,evse,bucket,sample_count,sum_power_w,min_power_w,max_power_w)

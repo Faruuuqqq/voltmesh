@@ -111,6 +111,21 @@ func TestIntegration(t *testing.T) {
 	ev("Started", 0, 2000)
 	ev("Ended", 1, 0)
 	check("Incomplete", -1)
+	// A duplicated raw sample must not increment the hourly rollup twice.
+	telemetryTx, err := pool.Begin(ctx)
+	must(err)
+	defer telemetryTx.Rollback(ctx)
+	at := time.Now().UTC().Truncate(time.Hour).Add(-time.Hour).Add(17*time.Minute)
+	for i := 0; i < 2; i++ {
+		must(storeTelemetry(ctx, telemetryTx, id, 1, at, nil, 200))
+	}
+	must(storeTelemetry(ctx, telemetryTx, id, 1, at.Add(time.Second), nil, 400))
+	var n, sum, low, high int
+	must(telemetryTx.QueryRow(ctx, "SELECT sample_count,sum_power_w,min_power_w,max_power_w FROM telemetry_hourly WHERE station=$1 AND evse=1 AND bucket=$2", id, at.Truncate(time.Hour)).Scan(&n,&sum,&low,&high))
+	if n != 2 || sum != 600 || low != 200 || high != 400 {
+		t.Fatalf("unexpected telemetry rollup: %d %d %d %d",n,sum,low,high)
+	}
+	must(telemetryTx.Rollback(ctx))
 	// Confirm projection deduplication across repeated and batched deliveries.
 	key := time.Now().UnixNano()
 	topic := fmt.Sprint(key)

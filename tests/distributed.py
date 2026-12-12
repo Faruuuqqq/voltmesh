@@ -10,6 +10,25 @@ def run(*args):
     return subprocess.check_output(COMPOSE + list(args), text=True, timeout=60).strip()
 
 
+def scalar(sql):
+    return int(run('exec', '-T', 'db', 'psql', '-U', 'cg', '-d', 'chargegrid', '-At', '-c', sql))
+
+
+def kafka_recovery(station):
+    run('stop', 'relay', 'projector')
+    try:
+        command = e2e.api('stations/' + station + '/commands', {'evse': 1, 'action': 'ClearChargingProfile'})
+        e2e.wait(lambda: e2e.api('commands/' + command['id'])['status'] == 'Accepted', 25)
+        # Command IDs come from the trusted API; compare through a SQL literal escaped below.
+        cid = command['id'].replace("'", "''")
+        event = scalar("SELECT id FROM outbox WHERE topic='charging.command.events' AND payload->>'commandId'='" + cid + "' AND published IS NULL")
+        assert event > 0
+    finally:
+        run('start', 'relay', 'projector')
+    e2e.wait(lambda: scalar("SELECT count(*) FROM processed_events WHERE id=" + str(event)) == 1, 120)
+    print('Kafka relay/projector recovered committed outbox event', flush=True)
+
+
 def fleet():
     raw = run('exec', '-T', 'db', 'psql', '-U', 'cg', '-d', 'chargegrid', '-At', '-F', ',', '-c',
               'SELECT count(*) FILTER (WHERE online), count(DISTINCT gateway_owner) FILTER (WHERE online) FROM stations')
@@ -30,6 +49,7 @@ def main():
         result = e2e.api('stations/' + station + '/commands', {'evse': 1, 'action': 'ClearChargingProfile'})
         e2e.wait(lambda: e2e.api('commands/' + result['id'])['status'] == 'Accepted', 25)
         print('Remote command accepted after failover', flush=True)
+        kafka_recovery(station)
     finally:
         run('start', 'gateway-a')
     print('PASS: distributed failover smoke test')
