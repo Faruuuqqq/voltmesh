@@ -28,6 +28,7 @@ type Server struct {
 	Limiter *coordination.Limiter
 	RedisFallback atomic.Int64
  RPCFailures atomic.Int64
+ RPCSuccess atomic.Int64
  RPCWakes atomic.Int64
  NotifyDispatch func(context.Context)
  dispatchWake chan context.Context
@@ -118,6 +119,7 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "chargegrid_projected_events_total %d\n", projected)
 	fmt.Fprintf(w, "voltmesh_redis_rate_limit_fallback_total %d\n", s.RedisFallback.Load())
  fmt.Fprintf(w,"voltmesh_dispatch_rpc_failures_total %d\nvoltmesh_dispatch_rpc_wakes_total %d\n",s.RPCFailures.Load(),s.RPCWakes.Load())
+ fmt.Fprintf(w,"voltmesh_dispatch_rpc_success_total %d\n",s.RPCSuccess.Load())
 	s.mu.RLock()
 	local := len(s.peers)
 	s.mu.RUnlock()

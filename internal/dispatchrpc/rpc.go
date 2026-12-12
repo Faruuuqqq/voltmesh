@@ -54,7 +54,7 @@ func Serve(ctx context.Context,addr,secret string,notify func(context.Context))e
 type target struct{ conn *grpc.ClientConn; pending chan context.Context }
 type Notifier struct{ targets []target; cancel context.CancelFunc; wg sync.WaitGroup }
 
-func NewNotifier(ctx context.Context,addresses,secret string,onFailure func())(*Notifier,error){
+func NewNotifier(ctx context.Context,addresses,secret string,onFailure func(),onSuccess func())(*Notifier,error){
  ctx,cancel:=context.WithCancel(ctx)
  n:=&Notifier{cancel:cancel}
  for _,addr:=range strings.Split(addresses,","){
@@ -74,7 +74,7 @@ func NewNotifier(ctx context.Context,addresses,secret string,onFailure func())(*
      call=metadata.NewOutgoingContext(call,metadata.Pairs("authorization","Bearer "+secret))
      err:=t.conn.Invoke(call,method,&emptypb.Empty{},&emptypb.Empty{})
      cancel()
-     if err!=nil{onFailure()}
+     if err!=nil{onFailure()}else if onSuccess!=nil{onSuccess()}
     }
    }
   }(t)

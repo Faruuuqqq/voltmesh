@@ -21,10 +21,10 @@ def configure():
             tox("/proxies", {"name":name,"listen":"0.0.0.0:"+str(port),
                 "upstream":upstream,"enabled":True})
 
-def metric():
+def metric(name='failures'):
     with urllib.request.urlopen(e2e.BASE+"/metrics",timeout=5) as res:
         return int(dict(line.split() for line in res.read().decode().splitlines())
-                   ["voltmesh_dispatch_rpc_failures_total"])
+                   ["voltmesh_dispatch_rpc_"+name+"_total"])
 
 def main():
     configure()
@@ -32,11 +32,13 @@ def main():
     n = int(os.getenv("STATIONS","20"))
     e2e.wait(lambda:e2e.metric("connected_stations") == n, 120)
     station=e2e.api("stations")[0]["id"]
-    baseline=metric()
+    success=metric('success')
     e2e.command(station,1,"ClearChargingProfile")
+    e2e.wait(lambda:metric('success')>success, 15)
     # Disable both RPC network paths without stopping either OCPP gateway.
     for name in ("gateway-a","gateway-b"):
         tox("/proxies/"+name,{"enabled":False})
+    baseline=metric()
     try:
         e2e.command(station,1,"ClearChargingProfile")
         e2e.wait(lambda:metric()>baseline, 15)
@@ -45,8 +47,15 @@ def main():
     finally:
         for name in ("gateway-a","gateway-b"):
             tox("/proxies/"+name,{"enabled":True})
-    e2e.command(station,1,"ClearChargingProfile")
-    print("PASS: command acknowledged after RPC network restoration")
+    success=metric("success")
+    # gRPC reconnect backoff can delay the first post-restoration notification.
+    def recovered():
+        if metric("success")>success:
+            return True
+        e2e.command(station,1,"ClearChargingProfile")
+        return metric("success")>success
+    e2e.wait(recovered, 30)
+    print("PASS: authenticated RPC restored and command acknowledged")
 
 if __name__=="__main__":
     main()

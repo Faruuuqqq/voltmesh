@@ -26,7 +26,7 @@ func TestAuthenticatedWake(t *testing.T){
  if err=call(ctx);status.Code(err)!=codes.Unauthenticated{t.Fatal(err)}
  if err=call(metadata.NewOutgoingContext(ctx,metadata.Pairs("authorization","Bearer test-only-secret")));err!=nil{t.Fatal(err)}
  if count.Load()!=1{t.Fatal(count.Load())}
- n,err:=NewNotifier(ctx,l.Addr().String(),"test-only-secret",func(){});if err!=nil{t.Fatal(err)};defer n.Close()
+ n,err:=NewNotifier(ctx,l.Addr().String(),"test-only-secret",func(){},nil);if err!=nil{t.Fatal(err)};defer n.Close()
  n.Notify(ctx)
  deadline:=time.Now().Add(2*time.Second)
  for count.Load()<2 && time.Now().Before(deadline){time.Sleep(10*time.Millisecond)}

@@ -55,7 +55,7 @@ func Run(fixedRole string) {
   if err:=dispatchrpc.Serve(ctx,addr,config.Secret("DISPATCH_RPC_SECRET"),s.WakeDispatch);err!=nil{log.Fatal(err)}
  }
  if targets:=config.Env("DISPATCH_RPC_TARGETS","");targets!="" && role=="api"{
-  notifier,err:=dispatchrpc.NewNotifier(ctx,targets,config.Secret("DISPATCH_RPC_SECRET"),func(){s.RPCFailures.Add(1)})
+  notifier,err:=dispatchrpc.NewNotifier(ctx,targets,config.Secret("DISPATCH_RPC_SECRET"),func(){s.RPCFailures.Add(1)},func(){s.RPCSuccess.Add(1)})
   if err!=nil{log.Fatal(err)}
   defer notifier.Close()
   s.NotifyDispatch=notifier.Notify
