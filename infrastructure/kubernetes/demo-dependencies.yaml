@@ -56,7 +56,7 @@ kind: Service
 metadata: {name: kafka}
 spec:
   selector: {app: kafka}
-  ports: [{port: 9092, targetPort: 9092}, {port: 9093, targetPort: 9093}]
+  ports: [{name: broker, port: 9092, targetPort: 9092}, {name: controller, port: 9093, targetPort: 9093}]
 ---
 apiVersion: apps/v1
 kind: Deployment

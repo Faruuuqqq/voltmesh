@@ -17,6 +17,7 @@ jobs:
       - run: helm lint infrastructure/helm/voltmesh
       - run: helm template voltmesh infrastructure/helm/voltmesh --set gateway.autoscaling.enabled=true --set networkPolicy.enabled=true > /tmp/voltmesh-manifests.yaml
       - run: kubectl apply --dry-run=server -f /tmp/voltmesh-manifests.yaml
+      - run: kubectl apply --dry-run=server -f infrastructure/kubernetes/demo-dependencies.yaml
       - run: docker build -t voltmesh:dev .
       - run: kind load docker-image voltmesh:dev --name voltmesh-ci
       - run: bash scripts/k8s-demo.sh
@@ -37,4 +38,6 @@ jobs:
         run: |
           kubectl -n voltmesh-demo get pods -o wide
           kubectl -n voltmesh-demo get events --sort-by=.lastTimestamp
+          kubectl -n voltmesh-demo logs deployment/kafka --tail=100 || true
+          kubectl -n voltmesh-demo logs deployment/postgres --tail=100 || true
           kubectl -n voltmesh-demo logs -l app.kubernetes.io/instance=voltmesh --all-containers --prefix --tail=100 --max-log-requests=10 || true
