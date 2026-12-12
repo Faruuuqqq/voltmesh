@@ -1,0 +1,36 @@
+name: Browser console verification
+on:
+  push:
+    paths: ['frontend/**', 'tests/browser_console.py', '.github/workflows/browser-console.yml']
+  pull_request:
+    paths: ['frontend/**', 'tests/browser_console.py', '.github/workflows/browser-console.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      STATIONS: '20'
+      HISTORY: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: docker compose up --build -d
+      - run: curl --retry 40 --retry-all-errors --retry-delay 3 --max-time 5 -fsS http://127.0.0.1:8080/healthz
+      - run: python tests/browser_console.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: console-screenshots
+          path: browser-artifacts/
+          if-no-files-found: ignore
+      - if: failure()
+        run: docker compose logs --tail=80
+      - if: always()
+        run: docker compose down -v
