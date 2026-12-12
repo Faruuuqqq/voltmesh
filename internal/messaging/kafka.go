@@ -12,6 +12,9 @@ import (
 	"log"
 	"strings"
 	"time"
+ "go.opentelemetry.io/otel"
+ "go.opentelemetry.io/otel/propagation"
+ "go.opentelemetry.io/otel/trace"
 )
 
 type envelope struct {
@@ -82,6 +85,7 @@ func StartMode(ctx context.Context, db *pgxpool.Pool, address, mode string) erro
 			var ids []int64
 			var names []string
 			var dead []*kgo.Record
+ var links []trace.Link
 			for _, r := range records {
 				var v envelope
 				if json.Unmarshal(r.Value, &v) != nil || v.ID < 1 || v.Topic != r.Topic || !json.Valid(v.Data) {
@@ -90,8 +94,12 @@ func StartMode(ctx context.Context, db *pgxpool.Pool, address, mode string) erro
 					dead = append(dead, &kgo.Record{Topic: "charging.deadletter.events", Key: []byte(fmt.Sprintf("%s:%d:%d", r.Topic, r.Partition, r.Offset)), Value: body})
 					continue
 				}
-				ids = append(ids, v.ID)
-				names = append(names, r.Topic)
+				carrier:=propagation.MapCarrier{}
+ for _,h:=range r.Headers{if h.Key=="traceparent"||h.Key=="tracestate"{carrier.Set(h.Key,string(h.Value))}}
+ sc:=trace.SpanContextFromContext(propagation.TraceContext{}.Extract(ctx,carrier))
+ if sc.IsValid() && len(links)<128{links=append(links,trace.Link{SpanContext:sc})}
+ ids = append(ids, v.ID)
+ names = append(names, r.Topic)
 			}
 			// Retry the complete batch before allowing a rebalance or committing offsets.
 			for ctx.Err() == nil {
@@ -104,7 +112,9 @@ func StartMode(ctx context.Context, db *pgxpool.Pool, address, mode string) erro
 					dead = nil
 				}
 				if len(ids) > 0 {
-					if e := Project(ctx, db, ids, names); e != nil {
+					projectCtx,span:=otel.Tracer("voltmesh.kafka").Start(ctx,"kafka.project",trace.WithNewRoot(),trace.WithLinks(links...),trace.WithSpanKind(trace.SpanKindConsumer))
+ e:=Project(projectCtx, db, ids, names);span.End()
+ if e != nil {
 						log.Println("consumer retry", e)
 						time.Sleep(time.Second)
 						continue
@@ -136,7 +146,7 @@ func publish(ctx context.Context, db *pgxpool.Pool, c *kgo.Client) (int, error) 
 	if e = tx.QueryRow(ctx, "SELECT pg_try_advisory_xact_lock(432018201)").Scan(&acquired); e != nil || !acquired {
 		return 0, e
 	}
-	rows, e := tx.Query(ctx, "SELECT id,topic,key,payload FROM outbox WHERE published IS NULL ORDER BY id LIMIT 500")
+	rows, e := tx.Query(ctx, "SELECT id,topic,key,payload,traceparent,tracestate FROM outbox WHERE published IS NULL ORDER BY id LIMIT 500")
 	if e != nil {
 		return 0, e
 	}
@@ -145,14 +155,20 @@ func publish(ctx context.Context, db *pgxpool.Pool, c *kgo.Client) (int, error) 
 	var ids []int64
 	for rows.Next() {
 		var v envelope
-		if e = rows.Scan(&v.ID, &v.Topic, &v.Key, &v.Data); e != nil {
+ var parent,state string
+		if e = rows.Scan(&v.ID, &v.Topic, &v.Key, &v.Data,&parent,&state); e != nil {
 			return 0, e
 		}
 		b, e := json.Marshal(v)
 		if e != nil {
 			return 0, e
 		}
-		records = append(records, &kgo.Record{Topic: v.Topic, Key: []byte(v.Key), Value: b})
+		carrier:=propagation.MapCarrier{"traceparent":parent,"tracestate":state}
+ publishCtx,span:=otel.Tracer("voltmesh.kafka").Start(propagation.TraceContext{}.Extract(ctx,carrier),"kafka.enqueue",trace.WithSpanKind(trace.SpanKindProducer))
+ headers:=propagation.MapCarrier{};propagation.TraceContext{}.Inject(publishCtx,headers)
+ record:=&kgo.Record{Topic:v.Topic,Key:[]byte(v.Key),Value:b}
+ for key,value:=range headers{record.Headers=append(record.Headers,kgo.RecordHeader{Key:key,Value:[]byte(value)})}
+ span.End();records=append(records,record)
 		ids = append(ids, v.ID)
 	}
 	rows.Close()

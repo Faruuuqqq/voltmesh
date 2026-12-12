@@ -14,3 +14,9 @@ services:
   gateway-b:
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
+  relay:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
+  projector:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317

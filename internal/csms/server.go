@@ -15,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+ "go.opentelemetry.io/otel/propagation"
 )
 
 type M = ocpp.Map
@@ -92,7 +93,9 @@ func fail(w http.ResponseWriter, status int, msg string) { send(w, status, M{"er
 func emit(ctx context.Context, tx pgx.Tx, kind, station string, p M) error {
 	p["stationId"] = station
 	p["schemaVersion"] = 1
-	_, e := tx.Exec(ctx, "INSERT INTO outbox(topic,key,payload) VALUES($1,$2,$3)", "charging."+kind+".events", station, p)
+	carrier:=propagation.MapCarrier{}
+ propagation.TraceContext{}.Inject(ctx,carrier)
+ _, e := tx.Exec(ctx, "INSERT INTO outbox(topic,key,payload,traceparent,tracestate) VALUES($1,$2,$3,$4,$5)", "charging."+kind+".events", station, p,carrier.Get("traceparent"),carrier.Get("tracestate"))
 	return e
 }
 func audit(ctx context.Context, tx pgx.Tx, u auth.User, site, act, target string) error {

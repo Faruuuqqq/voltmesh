@@ -14,6 +14,9 @@ import (
 	"net/http"
 	"slices"
 	"time"
+ "go.opentelemetry.io/otel"
+ "go.opentelemetry.io/otel/attribute"
+ "go.opentelemetry.io/otel/codes"
 )
 
 func (s *Server) gateway(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +115,10 @@ func (s *Server) gateway(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		t := time.Now()
-		out, err := s.ingest(ctx, id, a.gen, f)
+		eventCtx,span:=otel.Tracer("voltmesh.ocpp").Start(ctx,"ocpp.ingest")
+ span.SetAttributes(attribute.String("ocpp.action",f.Action))
+ out, err := s.ingest(eventCtx, id, a.gen, f)
+ if err!=nil{span.SetStatus(codes.Error,"ingest failed")};span.End()
 		s.Stats.received.Add(1)
 		s.Stats.duration.Add(time.Since(t).Nanoseconds())
 		if err != nil {
@@ -207,6 +213,7 @@ func (s *Server) ingest(ctx context.Context, id string, gen int64, f ocpp.Frame)
 	return out, tx.Commit(ctx)
 }
 func (s *Server) reply(ctx context.Context, id string, gen int64, f ocpp.Frame) error {
+ ctx,span:=otel.Tracer("voltmesh.ocpp").Start(ctx,"ocpp.reply");defer span.End()
 	tx, e := s.DB.Begin(ctx)
 	if e != nil {
 		return e
