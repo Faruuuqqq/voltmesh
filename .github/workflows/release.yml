@@ -6,12 +6,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: portfolio-release
   cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     outputs:
       version: ${{ steps.gate.outputs.version }}
       target: ${{ steps.gate.outputs.target }}
@@ -31,8 +33,23 @@ jobs:
           [[ "$target" =~ ^[0-9a-f]{40}$ && "$verified" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$target" origin/main
           git diff --quiet "$target" "$verified"
-          for workflow in verify.yml kubernetes.yml terraform.yml frontend-lock.yml kafka-security.yml; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$verified&event=push" --jq '.workflow_runs | any(.conclusion == "success")' | grep -qx true
+          workflows=(verify.yml kubernetes.yml terraform.yml frontend-lock.yml kafka-security.yml)
+          if [[ "$version" != "v0.7.0" ]]; then workflows+=(browser-console.yml); fi
+          deadline=$((SECONDS + 1800))
+          for workflow in "${workflows[@]}"; do
+            while true; do
+              runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$verified&event=push")
+              if jq -e '.workflow_runs | any(.conclusion == "success")' <<< "$runs" >/dev/null; then
+                echo "Verified $workflow at $verified"
+                break
+              fi
+              if jq -e '(.workflow_runs | length)>0 and (.workflow_runs | all(.status == "completed"))' <<< "$runs" >/dev/null; then
+                echo "$workflow has no successful run at $verified" >&2
+                exit 1
+              fi
+              if (( SECONDS >= deadline )); then echo "Verification deadline exceeded: $workflow" >&2; exit 1; fi
+              sleep 20
+            done
           done
           if gh release view "$version" >/dev/null 2>&1; then
             echo "Release already exists; refusing overwrite" >&2
@@ -80,6 +97,10 @@ jobs:
           TARGET: ${{ needs.verify.outputs.target }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
+          if [[ "$VERSION" == "v0.8.0" ]]; then
+            cp docs/releases/v0.8.0.md /tmp/release.md
+            printf '\nCommit: %s\nOCI (linux/amd64): ghcr.io/faruuuqqq/voltmesh@%s\n' "$TARGET" "$DIGEST" >> /tmp/release.md
+          else
           cat > /tmp/release.md <<EOF
           Verified virtual EV charging portfolio release.
 
@@ -92,4 +113,5 @@ jobs:
 
           See docs/benchmark-report.md for measurement conditions.
           EOF
+          fi
           gh release create "$VERSION" --target "$TARGET" --title "VoltMesh $VERSION — Portfolio release" --notes-file /tmp/release.md

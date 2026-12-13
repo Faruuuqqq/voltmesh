@@ -6,9 +6,9 @@
 
 Go · React · OCPP 2.0.1 subset · PostgreSQL · Kafka · Redis · Kubernetes
 
-[Release v0.7.0](https://github.com/Faruuuqqq/voltmesh/releases/tag/v0.7.0) · [Quick start](#quick-start) · [Architecture](#architecture) · [Benchmarks](#engineering-evidence)
+[Latest release](https://github.com/Faruuuqqq/voltmesh/releases/latest) · [Quick start](#quick-start) · [Architecture](#architecture) · [Benchmarks](#engineering-evidence) · [Screenshots](docs/screenshots/console/README.md)
 
-[![Verify](https://github.com/Faruuuqqq/voltmesh/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/verify.yml) [![Kubernetes](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kubernetes.yml/badge.svg?branch=main)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kubernetes.yml) [![Kafka security](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kafka-security.yml/badge.svg?branch=main)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kafka-security.yml)
+[![Verify](https://github.com/Faruuuqqq/voltmesh/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/verify.yml) [![Kubernetes](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kubernetes.yml/badge.svg?branch=main)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kubernetes.yml) [![Kafka security](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kafka-security.yml/badge.svg?branch=main)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/kafka-security.yml) [![Browser console](https://github.com/Faruuuqqq/voltmesh/actions/workflows/browser-console.yml/badge.svg?branch=main)](https://github.com/Faruuuqqq/voltmesh/actions/workflows/browser-console.yml)
 
 </div>
 
@@ -115,14 +115,17 @@ docs/                   Architecture, deployment and engineering evidence
 make verify
 ```
 
-The public CI includes race tests, TypeScript build, Compose E2E, Testcontainers, TimescaleDB, Toxiproxy, TLS/SCRAM, Kubernetes and Terraform validation. See the exact workflow run for each result.
+The public CI includes desktop/mobile browser verification, race tests, TypeScript build, Compose E2E, Testcontainers, TimescaleDB, Toxiproxy, TLS/SCRAM, Kubernetes and Terraform validation. See the exact workflow run for each result.
 
 - [Architecture and OCPP scope](docs/architecture.md) · [API reference](docs/api.md)
 - [Kubernetes lab](docs/kubernetes.md) · [Terraform](docs/cloud-deployment.md)
 - [Kafka security](docs/kafka-security.md) · [Certificate lifecycle](docs/certificate-lifecycle.md)
+- [Console UX and visual QA](docs/console-ux.md) · [Screenshot gallery](docs/screenshots/console/README.md)
 - [Release checklist](docs/release-checklist.md) · [Benchmark report](docs/benchmark-report.md)
 
 ## Release
+
+See [GitHub Releases](https://github.com/Faruuuqqq/voltmesh/releases) for published tags and OCI digests. [v0.8.0 release notes](docs/releases/v0.8.0.md) describe the console release candidate; publication is gated by exact-commit CI including Chromium.
 
 [v0.7.0](https://github.com/Faruuuqqq/voltmesh/releases/tag/v0.7.0) points to merge commit `3397adc`. The amd64 OCI image was published to `ghcr.io/faruuuqqq/voltmesh:v0.7.0` by [release CI](https://github.com/Faruuuqqq/voltmesh/actions/runs/48962851836), with SBOM and provenance. Anonymous package pull has not been verified. The image alone is not the full stack.
 
