@@ -17,7 +17,11 @@
 - [x] Both nominal 30-minute and two-hour soak jobs passed (48962851900); log-derived metrics checked, full sample artifacts remain available.
 - [x] Certificate reissuance in kind passed (48963076517).
 - [x] Bounded read benchmark retry passed (49009974911); console browser checks passed (49010292960); PR #2 merged.
-- [ ] PR #3 expanded browser checks and gallery publication.
+- [x] PR #3 expanded browser checks passed (49011380324); merged at 29af483; main gallery publication passed (49017663772).
+- [x] PR #4 browser and application checks passed (49017799537, 49017799631); merged at ae4e6e5.
+- [x] Actual eleven screenshot views reviewed; visual corrections submitted for final verification.
+- [ ] Final visual QA CI and screenshot gallery from updated source.
+- [ ] Publish v0.8.0 through exact-commit release gate with browser verification.
 
 ## Release notes candidate
 

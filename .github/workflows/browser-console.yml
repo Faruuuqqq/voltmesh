@@ -54,8 +54,9 @@ jobs:
           TESTED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [[ "$(git rev-parse HEAD)" != "$TESTED_SHA" ]]; then
-            echo "Main advanced; skip stale screenshot publication"
+          git fetch origin "$TESTED_SHA" --depth=1
+          if ! git diff --quiet "$TESTED_SHA" HEAD -- frontend tests/browser_console.py .github/workflows/browser-console.yml; then
+            echo "Console source advanced; skip stale screenshot publication"
             exit 0
           fi
           mkdir -p docs/screenshots/console

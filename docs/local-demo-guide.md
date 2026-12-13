@@ -2,7 +2,7 @@
 
 **Charging Station Management System (CSMS)** untuk memantau dan mengendalikan jaringan pengisian kendaraan listrik virtual. Versi ini memuat konsol operator, backend Go dan simulator mandiri dengan koneksi OCPP 2.0.1 melalui WebSocket.
 
-![Dashboard operator dari pengujian lokal](screenshots/dashboard.png)
+![Dashboard operator dari pengujian browser](screenshots/console/overview-desktop.png)
 
 ## Jalankan di laptop
 
@@ -54,7 +54,7 @@ Default untuk demo lokal. Jangan buka port ke internet. Password demo dan kunci 
 
 **Meter reset** sengaja menghasilkan pembacaan yang meragukan pada sesi aktif. Tagihan untuk sesi itu ditahan sampai ditinjau. Gunakan transaksi terpisah jika ingin memperagakan penghitungan normal.
 
-![Simulation Lab](screenshots/lab.png)
+![Simulation Lab](screenshots/console/simulation-lab.png)
 
 ## Isi proyek
 
