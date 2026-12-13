@@ -1,5 +1,5 @@
 import { Input } from './components/ui/input'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import {
@@ -173,9 +173,9 @@ function Login({ done }: { done: (u: Row) => void }) {
               required
             />
           </label>
-          {err && <div className="warn">{err}</div>}
+          {err && <div className="warn" role="alert">{err}</div>}
           <Button variant="legacy" size="native" className="primary" disabled={busy}>
-            Sign in <ArrowRight />
+            {busy ? "Signing in…" : "Sign in"} <ArrowRight />
           </Button>
           {info?.demo && (
             <>
@@ -204,6 +204,15 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
     [stream, setStream] = useState(false)
   const [modal, show] = useState<{ kind: string; data: Row } | null>(null),
     [toast, notify] = useState<{ text: string; error: boolean } | null>(null)
+  const menuButton=useRef<HTMLButtonElement>(null)
+  const navPanel=useRef<HTMLElement>(null)
+  useEffect(()=>{
+    if(!nav)return
+    navPanel.current?.querySelector<HTMLElement>('a[aria-current=page],a')?.focus()
+    const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();setNav(false);menuButton.current?.focus()}}
+    window.addEventListener('keydown',key)
+    return ()=>window.removeEventListener('keydown',key)
+  },[nav])
   const can = (p: string) => user.role === 'Admin' || access[user.role]?.includes(p)
   const [name, id] = route.split('/')
   const page =
@@ -324,7 +333,7 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
   return (
     <div className={'app ' + (nav ? 'navopen' : '')}>
       {nav && <div className="shade" onClick={() => setNav(false)} />}
-      <aside aria-label="Workspace navigation">
+      <aside ref={navPanel} id="workspace-navigation" aria-label="Workspace navigation">
         <Brand />
         <div className="workspace-label"><span className="workspace-mark"><Building2 size={17}/></span><div><b>{user.org === 'NUSA' ? 'Nusantara EV' : user.org}</b><small>Operations workspace</small></div></div>
         <nav aria-label="Console pages">
@@ -368,7 +377,7 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
       </aside>
       <main>
         <div className="top">
-          <Button variant="legacy" size="native" aria-label="Menu" className="icon mobile" onClick={() => setNav(true)}>
+          <Button variant="legacy" size="native" ref={menuButton} aria-label="Menu" aria-controls="workspace-navigation" aria-expanded={nav} className="icon mobile" onClick={() => setNav(true)}>
             <Menu />
           </Button>
           <Building2 className="office" />
@@ -419,7 +428,7 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
           <div className="pagetitle">
             <div className="row">
               {page === 'station' && (
-                <Button variant="legacy" size="native" className="icon" onClick={() => go('stations')}>
+                <Button variant="legacy" size="native" className="icon" aria-label="Back to station explorer" onClick={() => go('stations')}>
                   <ArrowLeft />
                 </Button>
               )}
@@ -435,6 +444,7 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
               {!single && (
                 <Select
                   icon={<MapPin size={16} />}
+                  label="Filter by charging site"
                   value={site}
                   set={(v) => {
                     if (id) go('stations')
@@ -470,14 +480,14 @@ function Console({ user, logout }: { user: Row; logout: () => void }) {
             </div>
           </div>
           <div className="connection-strip" role="status"><span><i className={stream ? 'pulse' : 'off'}/>{stream ? 'Live event stream' : 'Fallback polling'}</span><span>{dataUpdatedAt ? 'Fleet updated '+new Date(dataUpdatedAt).toLocaleTimeString('en-GB',{timeZone:'Asia/Jakarta'})+' WIB' : 'Waiting for fleet data'}</span><span className="simulation-label">Virtual network</span></div>
-          {error || sitesError ? (
+          {(error || sitesError) && (!dataUpdatedAt || !sites.length) ? (
             <div className="panel network-empty" role="alert"><AlertCircle size={28}/><h2>Unable to refresh network</h2><p>Check the service connection, then try again.</p><Button variant="default" onClick={()=>{void refetch();void client.invalidateQueries({queryKey:['live','sites']})}}>Retry connection</Button></div>
           ) : isLoading || sitesLoading ? (
             <div className="network-loading" aria-busy="true" aria-label="Loading network"><div className="stats">{[1,2,3,4].map(n=><div key={n} className="panel skeleton-card"><span/><span/><span/></div>)}</div><div className="panel skeleton-chart"/></div>
           ) : !sites.length && page !== 'sites' && page !== 'members' ? (
             <div className="panel network-empty"><MapPin size={30}/><h2>No charging sites yet</h2><p>{user.role==='Admin'?'Create your first charging site to begin provisioning virtual stations.':'No charging sites are available in your access scope.'}</p>{user.role==='Admin'&&<Button variant="default" onClick={()=>open('site')}><Plus/> Add charging site</Button>}</div>
           ) : (
-            pages[page] || <Explorer key={page} mode={page} {...props} />
+            <>{(error||sitesError)&&<div className="warn" role="alert">Latest refresh failed. Showing previously loaded network data.</div>}{pages[page] || <Explorer key={page} mode={page} {...props} />}</>
           )}
           <footer>
             VoltMesh Console <span>Virtual devices · Simulated billing · WIB (UTC+7)</span>

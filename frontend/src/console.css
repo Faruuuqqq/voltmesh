@@ -134,3 +134,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 [data-theme=dark] .recharts-cartesian-axis-tick text{fill:#a8bdbc}
 [data-theme=dark] .recharts-cartesian-grid line{stroke:#324c50}
 @media(max-width:390px){.workspace{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top .avatar{padding-left:5px}.top .icon{width:29px}.top .search{width:29px}}
+
+.scroll:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+@media(max-width:1020px){.app:not(.navopen) aside{visibility:hidden}.app.navopen aside{visibility:visible}}
