@@ -10,7 +10,7 @@ OUT.mkdir(exist_ok=True)
 def main():
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True)
-        ctx=browser.new_context(viewport={"width":1440,"height":1000},device_scale_factor=1)
+        ctx=browser.new_context(viewport={"width":1440,"height":1000},device_scale_factor=1,reduced_motion="reduce")
         page=ctx.new_page()
         errors=[]
         page.on("pageerror",lambda err:errors.append(str(err)))
@@ -22,6 +22,7 @@ def main():
         expect(page.get_by_role("heading",name="Site capacity")).to_be_visible(timeout=30000)
         expect(page.locator(".capacity-row").first).to_be_visible()
         expect(page.locator(".connection-strip")).to_be_visible()
+        expect(page.get_by_role("button",name="Menu",exact=True)).to_be_hidden()
         page.screenshot(path=str(OUT/"overview-desktop.png"),full_page=True)
         page.get_by_role("link",name="Station explorer").click()
         expect(page.get_by_role("heading",name="Station explorer")).to_be_visible()
@@ -57,11 +58,14 @@ def main():
         page.set_viewport_size({"width":390,"height":844})
         expect(page.get_by_role("heading",name="Site capacity")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"),"mobile horizontal document overflow"
+        expect(page.locator("aside")).to_be_hidden()
+        assert page.evaluate("document.elementFromPoint(15,90)?.closest(\"aside\") === null"),"closed sidebar obscures mobile content"
         page.screenshot(path=str(OUT/"overview-mobile.png"),full_page=True)
         page.get_by_role("button",name="Menu",exact=True).click()
         expect(page.get_by_role("button",name="Menu",exact=True)).to_have_attribute("aria-expanded","true")
         page.keyboard.press("Escape")
         expect(page.get_by_role("button",name="Menu",exact=True)).to_have_attribute("aria-expanded","false")
+        expect(page.locator("aside")).to_be_hidden()
         assert not errors,errors
         print("PASS: login, overview, inventory filters and cards, station details, smart charging, analytics, billing, simulation lab, theme persistence, search, mobile navigation and width",flush=True)
         ctx.close()

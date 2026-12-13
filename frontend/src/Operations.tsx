@@ -282,9 +282,9 @@ export function Sessions(p: UI & { billing?: boolean }) {
         <div className="section-intro"><small>RECONCILIATION</small><h2>Billing reconciliation · adjustment ledger</h2></div>
         {discrepancies.isError ? <p>Reconciliation unavailable.</p> : discrepancies.isLoading ? <p>Checking ledger…</p> :
           <><p>{discrepancies.data?.length || 0} discrepancies shown (max 500). Original bills remain unchanged. Corrections are separate ledger entries.</p>
-          <Input aria-label="Correction reason" placeholder="Correction reason (minimum 8 characters)" value={reason} onChange={e=>setReason(e.target.value)}/>
-          <Table cols={['Station','Transaction','Effective','Expected','Action']} rows={(discrepancies.data || []).map(v=>[v.station,v.id,money(v.effective_cost),money(v.expected_cost),['Admin','Finance'].includes(p.user.role)?<Button variant="legacy" size="native" disabled={reason.trim().length<8} onClick={async()=>{if(!window.confirm("Record an append-only billing correction for "+v.id+"?"))return;const result=await p.act('billing-corrections',{station:v.station,id:v.id,reason:reason.trim()});if(result){setReason("");await discrepancies.refetch();await adjustments.refetch()}}}>Record correction</Button>:'Review'])}/>
-          <h3>Adjustment history</h3><Table cols={['Station','Transaction','Delta','Reason','Actor']} rows={(adjustments.data||[]).map(v=>[v.station,v.id,money(v.delta),v.reason,v.actor])}/></>}
+          {(discrepancies.data?.length||0)>0&&<Input aria-label="Correction reason" placeholder="Correction reason (minimum 8 characters)" value={reason} onChange={e=>setReason(e.target.value)}/>}
+          <Table empty="No discrepancies to reconcile" cols={['Station','Transaction','Effective','Expected','Action']} rows={(discrepancies.data || []).map(v=>[v.station,v.id,money(v.effective_cost),money(v.expected_cost),['Admin','Finance'].includes(p.user.role)?<Button variant="legacy" size="native" disabled={reason.trim().length<8} onClick={async()=>{if(!window.confirm("Record an append-only billing correction for "+v.id+"?"))return;const result=await p.act('billing-corrections',{station:v.station,id:v.id,reason:reason.trim()});if(result){setReason("");await discrepancies.refetch();await adjustments.refetch()}}}>Record correction</Button>:'Review'])}/>
+          <h3>Adjustment history</h3><Table empty="No recorded adjustments" cols={['Station','Transaction','Delta','Reason','Actor']} rows={(adjustments.data||[]).map(v=>[v.station,v.id,money(v.delta),v.reason,v.actor])}/></>}
         </div>}
       <Table
         cols={[
@@ -519,13 +519,13 @@ export function Smart(p: UI) {
           <Button variant="legacy" size="native" disabled={!id || !valid || peakW > (site?.capacity_w || 0)} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:true,strategy,peakW,preferences,autoDispatch:automatic && !!policy.data?.simulationEnabled});await policy.refetch()}}>Save and enable policy</Button>
           <Button variant="legacy" size="native" disabled={!policy.data?.enabled} onClick={async()=>{await p.act('sites/'+id+'/charging-policy',{enabled:false,strategy:'fair',peakW:0,preferences:[]});await policy.refetch()}}>Disable</Button>
         </div>
-        <Table cols={['Station','EVSE','Proposed power','On track']} rows={(policy.data?.plan || []).map((v:Row)=>[v.station,v.evse,kw(v.watts),v.onTrack==null?'—':v.onTrack?'Yes':'No'])}/>
+        <Table empty="No policy plan generated yet" cols={['Station','EVSE','Proposed power','On track']} rows={(policy.data?.plan || []).map((v:Row)=>[v.station,v.evse,kw(v.watts),v.onTrack==null?'—':v.onTrack?'Yes':'No'])}/>
         <h3>Session energy targets</h3>
-        <select aria-label="Active session for energy target" value={targetSession} onChange={e=>setTargetSession(e.target.value)}><option value="">Select active session</option>{p.live.filter(v=>v.site===id&&!v.ended&&['Charging','Suspended'].includes(v.status)).map(v=><option key={v.station+'/'+v.id} value={JSON.stringify([v.station,v.id])}>{v.station} · {v.id}</option>)}</select>
+        <div className="energy-target-fields"><label>Active session<select aria-label="Active session for energy target" value={targetSession} onChange={e=>setTargetSession(e.target.value)}><option value="">Select active session</option>{p.live.filter(v=>v.site===id&&!v.ended&&['Charging','Suspended'].includes(v.status)).map(v=><option key={v.station+'/'+v.id} value={JSON.stringify([v.station,v.id])}>{v.station} · {v.id}</option>)}</select></label>
         <label>Target total kWh <Input type="number" min={0.001} value={targetKWh} onChange={e=>setTargetKWh(+e.target.value)}/></label>
-        <label>Deadline <Input type="datetime-local" value={targetDeadline} onChange={e=>setTargetDeadline(e.target.value)}/></label>
+        <label>Deadline <Input type="datetime-local" value={targetDeadline} onChange={e=>setTargetDeadline(e.target.value)}/></label></div>
         <Button variant="default" disabled={!targetSession||!targetDeadline||targetKWh<=0} onClick={async()=>{const [station,session]=JSON.parse(targetSession);await p.act('energy-targets',{station,id:session,targetWh:Math.round(targetKWh*1000),deadline:new Date(targetDeadline).toISOString()});await targets.refetch()}}>Save energy target</Button>
-        <Table cols={['Station','Transaction','Remaining kWh','Deadline']} rows={(targets.data||[]).map(v=>[v.station,v.id,num(v.remaining_wh/1000,3),clock(v.deadline)])}/>
+        <Table empty="No session energy targets" cols={['Station','Transaction','Remaining kWh','Deadline']} rows={(targets.data||[]).map(v=>[v.station,v.id,num(v.remaining_wh/1000,3),clock(v.deadline)])}/>
       </Card>}
       <Card className="panel">
         <header>
